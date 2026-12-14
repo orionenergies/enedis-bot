@@ -1,5 +1,7 @@
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import type { AppConfig } from "../config.js";
+import { BotError } from "../errors/bot-error.js";
+import { captureErrorScreenshot } from "../errors/capture.js";
 import { createTempWorkspace } from "../files.js";
 import { parseAddress, parseGps } from "../parsers.js";
 import type { DemandBody } from "../types.js";
@@ -12,7 +14,7 @@ import { loginIfNeeded } from "./login.js";
 import { fillProduction } from "./production.js";
 
 export type DemandResult = {
-  ok: true;
+  status: "ok";
   finalUrl: string;
   parsed: {
     street: string;
@@ -26,13 +28,14 @@ export type DemandResult = {
 export async function runDemand(
   body: DemandBody,
   config: AppConfig,
+  credentials: { username: string; password: string },
 ): Promise<DemandResult> {
-  // Validation précoce des formats
   const address = parseAddress(body.plant.address);
   const gps = parseGps(body.plant.gps);
 
   const workspace = await createTempWorkspace();
   let browser: Browser | null = null;
+  let page: Page | null = null;
 
   try {
     browser = await chromium.launch({
@@ -44,11 +47,12 @@ export async function runDemand(
       viewport: { width: 1440, height: 900 },
       acceptDownloads: true,
     });
-    const page = await context.newPage();
-    page.setDefaultTimeout(60_000);
+    page = await context.newPage();
+    page.setDefaultTimeout(config.actionTimeoutMs);
+    page.setDefaultNavigationTimeout(config.navigationTimeoutMs);
 
     await page.goto(config.suiviDossierUrl, { waitUntil: "domcontentloaded" });
-    await loginIfNeeded(page, config.enedisUsername, config.enedisPassword);
+    await loginIfNeeded(page, credentials.username, credentials.password);
     await duplicateDraftAndOpen(page);
     await fillCoordonnees(page, body, workspace);
     await fillLocalisation(page, body);
@@ -59,7 +63,7 @@ export async function runDemand(
     await context.close();
 
     return {
-      ok: true,
+      status: "ok",
       finalUrl,
       parsed: {
         street: address.street,
@@ -69,6 +73,15 @@ export async function runDemand(
         longitude: gps.longitude,
       },
     };
+  } catch (err) {
+    if (err instanceof BotError) throw err;
+    const shot = await captureErrorScreenshot(page, body.plant.name || "demand");
+    throw new BotError(err instanceof Error ? err.message : String(err), {
+      cause: err,
+      screenshotPath: shot?.filePath,
+      screenshotBase64: shot?.base64,
+      url: shot?.url,
+    });
   } finally {
     if (browser) await browser.close().catch(() => undefined);
     await workspace.cleanup().catch(() => undefined);

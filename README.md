@@ -1,75 +1,116 @@
 # enedis-bot
 
-Bot HTTP déclenché par **Make** pour déposer une demande de raccordement Enedis (instruction `demand`), prévu pour **Google Cloud Run** + Playwright.
+Bot Playwright déclenché par **Make** pour déposer une demande de raccordement Enedis. Même contrat que [inpi-bot](https://github.com/orionenergies/inpi-bot) : une requête **POST** vers **Google Cloud Run en France** (`europe-west9`, Paris), dont le body porte une `instruction` et tous les arguments du traitement.
 
-## Secrets (environnement)
+Le compte Enedis est partagé : le service tourne avec `--concurrency 1` et `--max-instances 1`.
 
-| Variable | Rôle |
-|---|---|
-| `ENEDIS_USERNAME` | Email de connexion Enedis (`#UserName`) |
-| `ENEDIS_PASSWORD` | Mot de passe Enedis (`#Password`) |
-| `MAKE_WEBHOOK_SECRET` | Jeton choisi pour authentifier Make (`X-Make-Secret`) — **à saisir** |
-| Secret GCP / Cloud Run | **Fourni ultérieurement** (déploiement) |
+## Contrat HTTP
 
-Ne jamais committer ces valeurs. Voir aussi `.env.example`.
+| Méthode | Chemin | Usage |
+|---------|--------|--------|
+| `GET` | `/`, `/health`, `/healthz` | Healthcheck (public) |
+| `POST` | `/` ou `/run` | Exécution (header `x-api-key` en production) |
 
-## Endpoint Make
+Instructions acceptées (après trim / lower) : **`demand`**.
 
-`POST /make/demand`
+En production, Make envoie le header `x-api-key` (secret Secret Manager partagé `api-key`, le même que `orion-bot-enedis` et consuel). Hors production, sans `API_KEY`, le contrôle est désactivé.
 
-Headers :
+Timeout Cloud Run : **900 s**. Prévoir un timeout Make au moins aussi long.
 
-- `Content-Type: application/json`
-- `X-Make-Secret: <MAKE_WEBHOOK_SECRET>` (ou `Authorization: Bearer …`)
+### Body `demand`
 
-Body (extrait) : `instruction` doit être `"demand"`. Tous les champs listés sont obligatoires sauf `plant.batteryInverter` et `otherPlant`.
-
-### Parsers
-
-- **Adresse** `plant.address` : `"rue, code postal commune"` → rue + commune  
-  Ex. `"12 rue de la Paix, 75002 Paris"`
-- **GPS** `plant.gps` : `"latitude, longitude"` (décimal)  
-  Ex. `"48.8566, 2.3522"`
-
-### Coordonnées géodésiques
-
-`plant.coordinates` : **4 points**. Chaque point :
+Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (voir [`examples/demand.sample.json`](examples/demand.sample.json)). Optionnels : `plant.batteryInverter`, `otherPlant`.
 
 ```json
 {
-  "xx": 48, "yy": 51, "zz": 8.4, "direction": "N",
-  "lonXx": 2, "lonYy": 21, "lonZz": 7.12, "lonDirection": "E"
+  "instruction": "demand",
+  "spv": { "spvName": "…", "spvNumber": "12345678900015", "spvKbis": "https://…", "spvMandate": "https://…" },
+  "plant": { "name": "…", "address": "12 rue de la Paix, 75002 Paris", "gps": "48.8566, 2.3522" }
 }
 ```
 
-(`lon*` = longitude DMS ; nécessaires car le formulaire a lat **et** lon pour chaque point.)
+- **Adresse** : `"rue, code postal commune"`
+- **GPS** : `"latitude, longitude"` (décimal)
+- **Coordonnées** : 4 points, chacun avec latitude DMS (`xx`, `yy`, `zz`, `direction`) et longitude (`lonXx`, `lonYy`, `lonZz`, `lonDirection`)
 
-### Onduleurs
-
-Chaque élément de `plant.inverters` :
+Réponse succès :
 
 ```json
-{
-  "model": "SMA …",
-  "maxPower": 50,
-  "number": 2,
-  "manual": "https://…/manuel.pdf",
-  "nominalPower": 45,
-  "current": 72.5
-}
+{ "status": "ok", "finalUrl": "https://…", "parsed": { "street": "…", "postalCode": "…", "city": "…", "latitude": 0, "longitude": 0 } }
 ```
 
-## Parcours automatisé
+Erreur de validation (HTTP 400) ou d'exécution (HTTP 500) :
 
-1. Ouvre le suivi de dossier Enedis  
-2. Login si demandé (session active cochée)  
-3. Recherche `brouillon` → Dupliquer → Confirmer → Continuer ma demande  
-4. Coordonnées → Localisation → Production → (Consommation si batterie) → Construction → Documents → Valider  
+```json
+{ "status": "error", "error": "…", "url": "https://…", "screenshotBase64": "…" }
+```
+
+`screenshotBase64` est inclus si `RETURN_SCREENSHOT` est activé (défaut : `true`).
+
+## Secrets Cloud Run
+
+Les valeurs ne sont **pas** dans le dépôt. Elles restent dans Secret Manager (projet `orion-bots`) et sont montées sur le service `enedis-bot` à Paris :
+
+| Variable Cloud Run | Secret Manager | Rôle |
+|--------------------|----------------|------|
+| `ENEDIS_USERNAME` | `enedis-username` | Email de connexion (`#UserName`) |
+| `ENEDIS_PASSWORD` | `enedis-password` | Mot de passe (`#Password`) |
+| `API_KEY` | `api-key` | Header `x-api-key` (secret partagé, jamais écrasé par ce script) |
+
+Ce sont les secrets déjà utilisés par le service historique `orion-bot-enedis` (`europe-west1`). Le déploiement les **référence** (`:latest`) sur le nouveau service ; il ne les recopie pas dans l'image ni dans git. `orion-bot-enedis` n'est pas modifié.
+
+Alternative locale, comme inpi-bot : fichier `credentials.enc` (AES-256-GCM) + `CREDENTIALS_KEY`. Les deux fichiers sont gitignorés.
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# coller le résultat dans CREDENTIALS_KEY
+npm run encrypt-credentials -- --username='email@example.com' --password='…'
+```
+
+## Déploiement
+
+```bash
+export GCP_PROJECT=orion-bots
+export GCP_REGION=europe-west9   # Paris, défaut
+npm run deploy:cloudrun
+```
+
+Le script active Cloud Run / Cloud Build / Artifact Registry / Secret Manager, vérifie que `enedis-username`, `enedis-password` et `api-key` existent, donne au compte de service d'exécution le rôle `secretmanager.secretAccessor`, puis déploie.
+
+Mise à jour du script **sans toucher aux secrets** :
+
+```bash
+export GCP_PROJECT=orion-bots
+./scripts/deploy-cloud-run.sh --preserve-env
+```
+
+Rotation des identifiants (nouvelle version Secret Manager, valeur lue depuis l'environnement, jamais affichée) :
+
+```bash
+export ENEDIS_USERNAME='…' ENEDIS_PASSWORD='…'
+./scripts/deploy-cloud-run.sh
+```
+
+IP de sortie fixe (Cloud NAT, Paris), si une allowlist Enedis l'exige :
+
+```bash
+export GCP_PROJECT=orion-bots GCP_REGION=europe-west9 STATIC_EGRESS_IP=true
+./scripts/deploy-cloud-run.sh
+# ou, service déjà déployé :
+./scripts/setup-cloudrun-static-egress.sh
+```
+
+Dans Make, module HTTP :
+
+- **URL** : celle affichée par le déploiement (`POST /` ou `POST /run`)
+- **Méthode** : `POST`
+- **Headers** : `Content-Type: application/json` et `x-api-key`
+- **Body** : JSON `demand` (exemple ci-dessus)
 
 ## Dev local
 
 ```bash
-cp .env.example .env   # renseigner les secrets
+cp .env.example .env
 npm install
 npx playwright install chromium
 npm run typecheck
@@ -77,28 +118,34 @@ npm test
 npm run dev
 ```
 
-Healthcheck : `GET /healthz`
-
-## Docker / Cloud Run
-
 ```bash
-docker build -t enedis-bot .
-docker run --rm -p 8080:8080 \
-  -e ENEDIS_USERNAME=… \
-  -e ENEDIS_PASSWORD=… \
-  -e MAKE_WEBHOOK_SECRET=… \
-  enedis-bot
+# JSON via stdin
+npm run orchestrator < examples/demand.sample.json
 ```
 
-Sur Cloud Run : timeout recommandé **≥ 900 s**, mémoire **≥ 2 GiB**, 1 CPU min (Chromium). Le secret GCP sera branché au déploiement.
+## Parcours `demand`
+
+1. Suivi de dossier Enedis
+2. Login si le formulaire est affiché (session active cochée)
+3. Recherche `brouillon` → Dupliquer → Confirmer → Continuer ma demande
+4. Coordonnées → Localisation → Production → Consommation si batterie → Construction → Documents → Valider
 
 ## Structure
 
 ```
 src/
-  server.ts           # Express + webhook Make
-  types.ts            # Schéma Zod du body
-  parsers.ts          # Adresse / GPS / DMS
-  files.ts            # Download URL → fichier temp
-  browser/            # Étapes Playwright
+  server.ts                 # HTTP Cloud Run / Make
+  index.ts                  # CLI (stdin JSON)
+  orchestrator.ts           # route instruction → sous-script
+  validate.ts               # contrôle du body avant le navigateur
+  config.ts                 # env + lecture des identifiants
+  auth.ts                   # header x-api-key
+  credentials/              # AES-256-GCM (alternative locale)
+  errors/                   # BotError + screenshot
+  browser/                  # étapes Playwright de demand
+scripts/
+  deploy-cloud-run.sh
+  setup-cloudrun-static-egress.sh
 ```
+
+Pour une nouvelle procédure : ajouter un runner, l'enregistrer dans `VALID_INSTRUCTIONS` (`src/validate.ts`) et le brancher dans `src/orchestrator.ts`.

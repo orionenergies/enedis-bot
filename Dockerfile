@@ -1,20 +1,25 @@
-# Image Playwright officielle (Chromium inclus) — adaptée à Cloud Run
-FROM mcr.microsoft.com/playwright:v1.66.0-jammy
-
+# L'image Playwright embarque Chromium. La version doit rester identique
+# à "playwright" dans package.json (1.66.0).
+FROM mcr.microsoft.com/playwright:v1.66.0-jammy AS build
 WORKDIR /app
-
-ENV NODE_ENV=production
-ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-ENV PORT=8080
-
-COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev
-
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm install --include=dev typescript && npx tsc -p tsconfig.json && npm prune --omit=dev
+RUN npm run build && npm prune --omit=dev
 
+FROM mcr.microsoft.com/playwright:v1.66.0-jammy
+WORKDIR /app
+ENV NODE_ENV=production \
+    PORT=8080 \
+    HEADLESS=true \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    SCREENSHOT_DIR=/tmp/screenshots
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY package.json ./
+USER pwuser
 EXPOSE 8080
-
-# Cloud Run envoie SIGTERM ; Playwright doit pouvoir fermer proprement
 CMD ["node", "dist/server.js"]

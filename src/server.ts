@@ -1,78 +1,80 @@
 import express from "express";
-import { ZodError } from "zod";
-import { loadConfig, type AppConfig } from "./config.js";
-import { runDemand } from "./browser/runDemand.js";
-import { DemandBodySchema } from "./types.js";
+import { apiKeyAuth } from "./auth.js";
+import { config, materializeCredentialsFromEnv } from "./config.js";
+import { errorResponsePayload, ValidationError } from "./errors/bot-error.js";
+import { runOrchestrator } from "./orchestrator.js";
 
 const app = express();
-
 app.disable("x-powered-by");
 app.use(express.json({ limit: "2mb" }));
 
-function unauthorized(res: express.Response): void {
-  res.status(401).json({ ok: false, error: "Unauthorized" });
-}
+const requireApiKey = apiKeyAuth({
+  apiKey: config.apiKey,
+  production: config.production,
+});
 
-function checkMakeAuth(req: express.Request, config: AppConfig): boolean {
-  if (!config.makeWebhookSecret) {
-    console.warn(
-      "[auth] MAKE_WEBHOOK_SECRET absent — endpoint /make/demand ouvert (à sécuriser)",
-    );
-    return true;
-  }
-  const header =
-    req.header("x-make-secret") ??
-    req.header("x-webhook-secret") ??
-    req.header("authorization")?.replace(/^Bearer\s+/i, "");
-  return header === config.makeWebhookSecret;
-}
+let busy = false;
 
-app.get("/healthz", (_req, res) => {
-  res.json({ ok: true, service: "enedis-bot" });
+app.get(["/", "/health", "/healthz"], (_req, res) => {
+  res.json({ status: "ok", service: "enedis-bot" });
 });
 
 /**
- * Webhook Make — instruction "demand" uniquement pour cette version.
- * Auth : header `X-Make-Secret` (ou Bearer) = MAKE_WEBHOOK_SECRET.
+ * Make.com → Cloud Run.
+ * POST / ou POST /run
+ * Body : { instruction, ...arguments }
+ * Header production : x-api-key
  */
-app.post("/make/demand", async (req, res) => {
-  let config: AppConfig;
-  try {
-    config = loadConfig();
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    res.status(500).json({ ok: false, error: message });
+async function handleRun(req: express.Request, res: express.Response): Promise<void> {
+  if (busy) {
+    res
+      .set("Retry-After", "60")
+      .status(429)
+      .json({ status: "error", error: "Un traitement est déjà en cours" });
     return;
   }
 
-  if (!checkMakeAuth(req, config)) {
-    unauthorized(res);
-    return;
-  }
-
+  busy = true;
   try {
-    const body = DemandBodySchema.parse(req.body);
-    console.log(`[demand] démarrage SPV=${body.spv.spvName} plant=${body.plant.name}`);
-    const result = await runDemand(body, config);
-    console.log(`[demand] ok url=${result.finalUrl}`);
-    res.status(200).json(result);
+    const output = await runOrchestrator(req.body);
+    res.status(200).json(output);
   } catch (err) {
-    if (err instanceof ZodError) {
-      res.status(400).json({
-        ok: false,
-        error: "Payload invalide",
-        details: err.flatten(),
-      });
-      return;
+    const status = err instanceof ValidationError ? 400 : 500;
+    if (status === 500) console.error("[server] error", err);
+    res.status(status).json(errorResponsePayload(err));
+  } finally {
+    busy = false;
+  }
+}
+
+app.post(["/", "/run"], requireApiKey, (req, res) => {
+  handleRun(req, res).catch((err: unknown) => {
+    console.error("[server] error", err);
+    if (!res.headersSent) {
+      res.status(500).json(errorResponsePayload(err));
     }
-    const message = err instanceof Error ? err.message : String(err);
-    console.error("[demand] erreur", err);
-    res.status(500).json({ ok: false, error: message });
+  });
+});
+
+app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err instanceof SyntaxError) {
+    res.status(400).json({ status: "error", error: "JSON invalide" });
+    return;
   }
+  next(err);
 });
 
-const port = Number(process.env.PORT ?? "8080");
-app.listen(port, () => {
-  console.log(`enedis-bot écoute sur :${port}`);
+materializeCredentialsFromEnv();
+
+if (config.production && !config.apiKey) {
+  console.error("[server] API_KEY manquante en production : POST / et POST /run refusent les requêtes");
+}
+
+const server = app.listen(config.port, () => {
+  console.error(`[server] enedis-bot écoute sur :${config.port}`);
 });
 
+process.on("SIGTERM", () => {
+  console.error("[server] SIGTERM reçu, arrêt");
+  server.close(() => process.exit(0));
+});
