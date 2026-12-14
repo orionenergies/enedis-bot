@@ -84,12 +84,23 @@ grant_secret_access() {
   project_number="$(gcloud projects describe "$GCP_PROJECT" --format='value(projectNumber)')"
   runtime_sa="${RUNTIME_SERVICE_ACCOUNT:-${project_number}-compute@developer.gserviceaccount.com}"
   for name in enedis-username enedis-password api-key; do
-    gcloud secrets add-iam-policy-binding "$name" \
+    if gcloud secrets add-iam-policy-binding "$name" \
       --project "$GCP_PROJECT" \
       --member "serviceAccount:${runtime_sa}" \
-      --role roles/secretmanager.secretAccessor >/dev/null
+      --role roles/secretmanager.secretAccessor >/dev/null 2>/tmp/enedis-iam-err; then
+      echo "Accès secretmanager.secretAccessor accordé sur $name."
+      continue
+    fi
+    # Le compte d'exécution lit déjà ces secrets (service historique).
+    # setIamPolicy est souvent refusé au compte de service lui-même.
+    if gcloud secrets versions access latest --secret "$name" --project "$GCP_PROJECT" >/dev/null; then
+      echo "Accès déjà possible à $name (liaison IAM non modifiée : setIamPolicy refusé)."
+      continue
+    fi
+    echo "Impossible d'accéder au secret $name." >&2
+    cat /tmp/enedis-iam-err >&2
+    exit 1
   done
-  echo "Accès Secret Manager accordé à ${runtime_sa} (enedis-username, enedis-password, api-key)."
 }
 
 if [[ "$PRESERVE_ENV" -eq 0 ]]; then
