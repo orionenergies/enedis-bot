@@ -18,7 +18,7 @@ async function clickAdd(page: Page, testId: string, times: number): Promise<void
   await btn.waitFor({ state: "visible", timeout: 30_000 });
   for (let i = 0; i < times; i++) {
     await btn.click();
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(500);
   }
 }
 
@@ -33,6 +33,7 @@ async function fillInverterDetailBlock(
   await fillByTestId(page, `onduleurPuissanceMax-${index}`, inverter.maxPower);
   await fillByTestId(page, `onduleurCourantNominal-${index}`, inverter.current);
 
+  // Commutation forcée / Triphasé / Schéma équivalent série
   await clickRadioById(page, `onduleurTypeElec-${index}1`);
   await clickRadioById(page, `onduleurTypeConnexion-${index}1`);
   await fillByTestId(page, `onduleurTensionAssigne-${index}`, 400);
@@ -69,7 +70,7 @@ export async function fillConstruction(
 
   await uploadByName(page, "SchemaUnifilaire", plant.electricScheme, workspace);
 
-  // n-1 clics pour atteindre n lignes d'onduleurs PV
+  // n-1 clics « Ajouter un onduleur » (table PV) pour atteindre n lignes
   const n = plant.inverters.length;
   await clickAdd(page, "UniteProd-add", Math.max(0, n - 1));
 
@@ -80,24 +81,28 @@ export async function fillConstruction(
     await fillByTestId(page, `NombreUniteProd${i}`, inv.number);
   }
 
-  // 4 points extrémaux : lat (xx/yy/zz/direction) + lon (lonXx/lonYy/lonZz/lonDirection)
+  // 4 points extrémaux WGS84 DMS
   for (let i = 0; i < 4; i++) {
     const c = plant.coordinates[i];
-    const lat = coordinateToDms({
-      xx: c.xx,
-      yy: c.yy,
-      zz: c.zz,
-      direction: c.direction,
-    });
-    const lon = coordinateToDms({
-      xx: c.lonXx,
-      yy: c.lonYy,
-      zz: c.lonZz,
-      direction: c.lonDirection,
-    });
-    await fillPoint(page, i + 1, lat, lon);
+    await fillPoint(
+      page,
+      i + 1,
+      coordinateToDms({
+        xx: c.xx,
+        yy: c.yy,
+        zz: c.zz,
+        direction: c.direction,
+      }),
+      coordinateToDms({
+        xx: c.lonXx,
+        yy: c.lonYy,
+        zz: c.lonZz,
+        direction: c.lonDirection,
+      }),
+    );
   }
 
+  // Autres affaires / contrats
   if (otherPlant?.names?.length) {
     await clickAdd(page, "CoupleAffaireContrat-add", otherPlant.names.length);
     for (let i = 0; i < otherPlant.names.length; i++) {
@@ -105,10 +110,12 @@ export async function fillConstruction(
     }
   }
 
+  // Blocs détail onduleur (docs techniques)
   for (let i = 0; i < n; i++) {
     await fillInverterDetailBlock(page, i, plant.inverters[i], workspace);
   }
 
+  // Onduleur batterie supplémentaire
   if (plant.batteryInverter) {
     await clickAdd(page, "Onduleur-add", 1);
     const bi = plant.batteryInverter;

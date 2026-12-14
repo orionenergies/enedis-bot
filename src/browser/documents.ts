@@ -4,13 +4,17 @@ import type { TempWorkspace } from "../files.js";
 import { checkByName, uploadByName, waitReady } from "./helpers.js";
 
 /**
- * Coche les 5 toggles d'attestation entre DonneesExacte et Signe (inclus).
+ * Coche les toggles d'attestation de DonneesExacte jusqu'à Signe (inclus).
  */
 async function checkFinalToggles(page: Page): Promise<void> {
-  const start = page.locator('input[name="DonneesExacte"]').first();
-  const end = page.locator('input[name="Signe"]').first();
-  await start.waitFor({ state: "attached", timeout: 30_000 });
-  await end.waitFor({ state: "attached", timeout: 30_000 });
+  await page.locator('input[name="DonneesExacte"]').first().waitFor({
+    state: "attached",
+    timeout: 30_000,
+  });
+  await page.locator('input[name="Signe"]').first().waitFor({
+    state: "attached",
+    timeout: 30_000,
+  });
 
   const names = await page.evaluate(() => {
     const first = document.querySelector('input[name="DonneesExacte"]');
@@ -30,14 +34,13 @@ async function checkFinalToggles(page: Page): Promise<void> {
       .filter((n): n is string => Boolean(n));
   });
 
-  if (names.length >= 5) {
+  if (names.length > 0) {
     for (const name of names) {
       await checkByName(page, name);
     }
     return;
   }
 
-  // Fallback : DonneesExacte + Signe + checkboxes required proches
   await checkByName(page, "DonneesExacte");
   const required = page.locator('input[type="checkbox"][required="required"]');
   const count = await required.count();
@@ -63,7 +66,7 @@ export async function fillDocumentsAndValidate(
 
   const validate = page
     .locator("button")
-    .filter({ hasText: "Valider et accéder à la synthèse" })
+    .filter({ hasText: /Valider et accéder à la synthèse/i })
     .first();
   await validate.waitFor({ state: "visible", timeout: 30_000 });
   await validate.click();

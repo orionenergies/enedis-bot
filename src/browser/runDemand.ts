@@ -7,6 +7,7 @@ import { fillCoordonnees } from "./coordonnees.js";
 import { fillConstruction } from "./construction.js";
 import { fillDocumentsAndValidate } from "./documents.js";
 import { duplicateDraftAndOpen } from "./duplicate.js";
+import { withStep } from "./errors.js";
 import { fillLocalisation } from "./localisation.js";
 import { loginIfNeeded } from "./login.js";
 import { fillProduction } from "./production.js";
@@ -27,7 +28,6 @@ export async function runDemand(
   body: DemandBody,
   config: AppConfig,
 ): Promise<DemandResult> {
-  // Validation précoce des formats
   const address = parseAddress(body.plant.address);
   const gps = parseGps(body.plant.gps);
 
@@ -47,14 +47,21 @@ export async function runDemand(
     const page = await context.newPage();
     page.setDefaultTimeout(60_000);
 
-    await page.goto(config.suiviDossierUrl, { waitUntil: "domcontentloaded" });
-    await loginIfNeeded(page, config.enedisUsername, config.enedisPassword);
-    await duplicateDraftAndOpen(page);
-    await fillCoordonnees(page, body, workspace);
-    await fillLocalisation(page, body);
-    await fillProduction(page, body, workspace);
-    await fillConstruction(page, body, workspace);
-    const { finalUrl } = await fillDocumentsAndValidate(page, body, workspace);
+    await withStep(page, "goto", async () => {
+      await page.goto(config.suiviDossierUrl, { waitUntil: "domcontentloaded" });
+    });
+
+    await withStep(page, "login", () =>
+      loginIfNeeded(page, config.enedisUsername, config.enedisPassword),
+    );
+    await withStep(page, "duplicate", () => duplicateDraftAndOpen(page));
+    await withStep(page, "coordonnees", () => fillCoordonnees(page, body, workspace));
+    await withStep(page, "localisation", () => fillLocalisation(page, body));
+    await withStep(page, "production", () => fillProduction(page, body, workspace));
+    await withStep(page, "construction", () => fillConstruction(page, body, workspace));
+    const { finalUrl } = await withStep(page, "documents", () =>
+      fillDocumentsAndValidate(page, body, workspace),
+    );
 
     await context.close();
 

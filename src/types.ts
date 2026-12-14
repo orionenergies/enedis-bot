@@ -2,7 +2,6 @@ import { z } from "zod";
 
 const nonEmptyString = z.string().min(1);
 const urlString = z.string().url();
-const positiveInt = z.number().int().nonnegative();
 
 export const InverterSchema = z.object({
   model: nonEmptyString,
@@ -14,9 +13,9 @@ export const InverterSchema = z.object({
 });
 
 /**
- * Un point extrémal : latitude DMS (xx/yy/zz/direction) + longitude DMS.
- * Le formulaire Enedis exige 4 points × (lat + lon) = 32 champs ;
- * lon* complète le schéma d'origine (4 attributs lat seuls).
+ * Point extrémal WGS84 DMS.
+ * Brief d'origine : { xx, yy, zz, direction } × 4 (= 16 valeurs lat).
+ * Le formulaire a aussi 16 champs longitude → lon* obligatoires.
  */
 export const CoordinateSchema = z.object({
   xx: z.number().int(),
@@ -74,12 +73,18 @@ export const PlantSchema = z.object({
   ownershipDocument: urlString,
 });
 
-export const DemandBodySchema = z.object({
-  instruction: z.literal("demand"),
-  spv: SpvSchema,
-  plant: PlantSchema,
-  otherPlant: OtherPlantSchema.optional(),
-});
+/**
+ * Body Make. Champs additionnels (ex. identifiants Cloud Run) autorisés
+ * via passthrough — traités hors de ce schéma par la couche Cloud Run.
+ */
+export const DemandBodySchema = z
+  .object({
+    instruction: z.literal("demand"),
+    spv: SpvSchema,
+    plant: PlantSchema,
+    otherPlant: OtherPlantSchema.optional(),
+  })
+  .passthrough();
 
 export type DemandBody = z.infer<typeof DemandBodySchema>;
 export type Inverter = z.infer<typeof InverterSchema>;
@@ -87,11 +92,9 @@ export type Coordinate = z.infer<typeof CoordinateSchema>;
 export type BatteryInverter = z.infer<typeof BatteryInverterSchema>;
 export type OtherPlant = z.infer<typeof OtherPlantSchema>;
 
-/** Coordonnée DMS étendue pour un point (lat ou lon). */
 export type DmsPart = {
   degrees: number;
   minutes: number;
-  /** Format XX.XX attendu par Enedis */
   seconds: string;
   direction: string;
 };

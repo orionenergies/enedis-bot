@@ -39,16 +39,17 @@ export async function fillProduction(
   );
 
   if (otherPlant?.names?.length) {
+    // Join des noms d'autres demandes
     const joined = otherPlant.names.join(", ").slice(0, 255);
     const ref = page.locator('textarea[name="RefAutresDemandes"]');
-    await ref.waitFor({ state: "visible", timeout: 15_000 });
+    await ref.waitFor({ state: "visible", timeout: 20_000 });
     await ref.fill(joined);
   }
 
   if (plant.batteryInverter) {
     await goToBreadcrumb(page, "Consommation");
     await waitReady(page);
-    // PraccSoutirage ← batteryInverter.maxPower (puissance de raccordement soutirage)
+    // Puissance de raccordement soutirage ← maxPower de l'onduleur batterie
     await fillByTestId(page, "PraccSoutirage", plant.batteryInverter.maxPower);
   }
 

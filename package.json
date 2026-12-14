@@ -10,7 +10,8 @@
     "start": "node dist/server.js",
     "dev": "tsx src/server.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/**/*.test.ts"
+    "test": "tsx --test src/**/*.test.ts",
+    "smoke:login": "node scripts/smoke-login-page.mjs"
   },
   "engines": {
     "node": ">=20"

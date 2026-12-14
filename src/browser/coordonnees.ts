@@ -19,7 +19,7 @@ function isRenovation(projectType: string): boolean {
 }
 
 /**
- * Étape Coordonnées (SPV, projet, mandat tiers).
+ * Étape Coordonnées — SPV, type de projet, mandat tiers.
  */
 export async function fillCoordonnees(
   page: Page,
@@ -32,16 +32,12 @@ export async function fillCoordonnees(
   await fillByTestId(page, "NomEntrepriseBeneficiaire", spv.spvName);
   await uploadByName(page, "Kbis", spv.spvKbis, workspace);
 
-  if (isConstruction(plant.projectType)) {
-    // Construction : propriétaire Oui, bâtiment déjà construit Non
-    await clickRadioById(page, "proprietaire0");
-    await page.locator('label[for="batimentDejaConstruit1"]').click();
-  } else if (isRenovation(plant.projectType)) {
+  if (isRenovation(plant.projectType)) {
     // Rénovation : propriétaire Non, bâtiment déjà construit Oui
     await page.locator('label[for="proprietaire1"]').click();
     await page.locator('label[for="batimentDejaConstruit0"]').click();
   } else {
-    // Défaut Construction si type inconnu
+    // Construction (défaut) : propriétaire Oui, bâtiment déjà construit Non
     await clickRadioById(page, "proprietaire0");
     await page.locator('label[for="batimentDejaConstruit1"]').click();
   }
@@ -50,6 +46,7 @@ export async function fillCoordonnees(
   await clickRadioById(page, "radioTiersMandate0");
   // Le tiers dispose d'un mandat
   await page.locator('label[for="TypeClientMandataire1"]').click();
+  await page.waitForTimeout(500);
 
   for (const name of [
     "MandatSignature",
