@@ -1,0 +1,132 @@
+import type { Page } from "playwright";
+import type { DemandBody, Inverter } from "../types.js";
+import type { TempWorkspace } from "../files.js";
+import { coordinateToDms } from "../parsers.js";
+import {
+  clickRadioById,
+  fillById,
+  fillByTestId,
+  goToBreadcrumb,
+  setVSelectDirection,
+  uploadByName,
+  waitReady,
+} from "./helpers.js";
+
+async function clickAdd(page: Page, testId: string, times: number): Promise<void> {
+  if (times <= 0) return;
+  const btn = page.getByTestId(testId);
+  await btn.waitFor({ state: "visible", timeout: 30_000 });
+  for (let i = 0; i < times; i++) {
+    await btn.click();
+    await page.waitForTimeout(400);
+  }
+}
+
+async function fillInverterDetailBlock(
+  page: Page,
+  index: number,
+  inverter: Inverter,
+  workspace: TempWorkspace,
+): Promise<void> {
+  await uploadByName(page, `onduleurRefDoc-${index}`, inverter.manual, workspace);
+  await fillByTestId(page, `onduleurPuissance-${index}`, inverter.nominalPower);
+  await fillByTestId(page, `onduleurPuissanceMax-${index}`, inverter.maxPower);
+  await fillByTestId(page, `onduleurCourantNominal-${index}`, inverter.current);
+
+  await clickRadioById(page, `onduleurTypeElec-${index}1`);
+  await clickRadioById(page, `onduleurTypeConnexion-${index}1`);
+  await fillByTestId(page, `onduleurTensionAssigne-${index}`, 400);
+  await clickRadioById(page, `onduleurSchemaTransfo-${index}0`);
+
+  await fillByTestId(page, `onduleurPr-${index}`, "0.007");
+  await fillByTestId(page, `onduleurXr-${index}`, "25.7");
+}
+
+async function fillPoint(
+  page: Page,
+  pointIndex: number,
+  lat: ReturnType<typeof coordinateToDms>,
+  lon: ReturnType<typeof coordinateToDms>,
+): Promise<void> {
+  const p = pointIndex;
+  await fillByTestId(page, `p${p}latdeg`, lat.degrees);
+  await fillByTestId(page, `p${p}latmin`, lat.minutes);
+  await fillById(page, `p${p}latsec`, lat.seconds);
+  await setVSelectDirection(page, `p${p}latdir`, lat.direction);
+
+  await fillByTestId(page, `p${p}londeg`, lon.degrees);
+  await fillByTestId(page, `p${p}lonmin`, lon.minutes);
+  await fillById(page, `p${p}lonsec`, lon.seconds);
+  await setVSelectDirection(page, `p${p}londir`, lon.direction);
+}
+
+export async function fillConstruction(
+  page: Page,
+  body: DemandBody,
+  workspace: TempWorkspace,
+): Promise<void> {
+  const { plant, otherPlant } = body;
+
+  await uploadByName(page, "SchemaUnifilaire", plant.electricScheme, workspace);
+
+  // n-1 clics pour atteindre n lignes d'onduleurs PV
+  const n = plant.inverters.length;
+  await clickAdd(page, "UniteProd-add", Math.max(0, n - 1));
+
+  for (let i = 0; i < n; i++) {
+    const inv = plant.inverters[i];
+    await fillByTestId(page, `ReferenceUniteProd${i}`, inv.model);
+    await fillByTestId(page, `PuissanceUniteProd${i}`, inv.maxPower);
+    await fillByTestId(page, `NombreUniteProd${i}`, inv.number);
+  }
+
+  // 4 points extrémaux : lat (xx/yy/zz/direction) + lon (lonXx/lonYy/lonZz/lonDirection)
+  for (let i = 0; i < 4; i++) {
+    const c = plant.coordinates[i];
+    const lat = coordinateToDms({
+      xx: c.xx,
+      yy: c.yy,
+      zz: c.zz,
+      direction: c.direction,
+    });
+    const lon = coordinateToDms({
+      xx: c.lonXx,
+      yy: c.lonYy,
+      zz: c.lonZz,
+      direction: c.lonDirection,
+    });
+    await fillPoint(page, i + 1, lat, lon);
+  }
+
+  if (otherPlant?.names?.length) {
+    await clickAdd(page, "CoupleAffaireContrat-add", otherPlant.names.length);
+    for (let i = 0; i < otherPlant.names.length; i++) {
+      await fillByTestId(page, `NumeroAffaire${i}`, otherPlant.names[i]);
+    }
+  }
+
+  for (let i = 0; i < n; i++) {
+    await fillInverterDetailBlock(page, i, plant.inverters[i], workspace);
+  }
+
+  if (plant.batteryInverter) {
+    await clickAdd(page, "Onduleur-add", 1);
+    const bi = plant.batteryInverter;
+    await fillInverterDetailBlock(
+      page,
+      n,
+      {
+        model: bi.model,
+        maxPower: bi.maxPower,
+        number: bi.number,
+        manual: bi.manual,
+        nominalPower: bi.nominalPower,
+        current: bi.current,
+      },
+      workspace,
+    );
+  }
+
+  await goToBreadcrumb(page, "Documents");
+  await waitReady(page);
+}

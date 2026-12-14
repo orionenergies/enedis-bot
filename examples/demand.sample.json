@@ -1,0 +1,61 @@
+{
+  "instruction": "demand",
+  "spv": {
+    "spvName": "SPV EXEMPLE SAS",
+    "spvNumber": "12345678900015",
+    "spvKbis": "https://example.com/kbis.pdf",
+    "spvMandate": "https://example.com/mandat.pdf"
+  },
+  "plant": {
+    "projectType": "Construction",
+    "name": "Centrale Demo",
+    "address": "12 rue de la Paix, 75002 Paris",
+    "gps": "48.8566, 2.3522",
+    "companyNumber": "12345678900015",
+    "convertersPower": 100,
+    "maxConvertingPower": 100,
+    "energy": 120000,
+    "power": 99.9,
+    "powerLimitingDocument": "https://example.com/bridage.pdf",
+    "offerDocument": "https://example.com/aos.pdf",
+    "convertersNumber": 2,
+    "offerName": "AOS-2024-001",
+    "electricScheme": "https://example.com/schema.pdf",
+    "serviceDate": "2026-06-01",
+    "inverters": [
+      {
+        "model": "SMA Sunny Tripower",
+        "maxPower": 50,
+        "number": 2,
+        "manual": "https://example.com/manuel-sma.pdf",
+        "nominalPower": 45,
+        "current": 72.5
+      }
+    ],
+    "coordinates": [
+      {
+        "xx": 48, "yy": 51, "zz": 8.4, "direction": "N",
+        "lonXx": 2, "lonYy": 21, "lonZz": 7.12, "lonDirection": "E"
+      },
+      {
+        "xx": 48, "yy": 51, "zz": 9.1, "direction": "N",
+        "lonXx": 2, "lonYy": 21, "lonZz": 8.0, "lonDirection": "E"
+      },
+      {
+        "xx": 48, "yy": 51, "zz": 7.5, "direction": "N",
+        "lonXx": 2, "lonYy": 20, "lonZz": 59.9, "lonDirection": "E"
+      },
+      {
+        "xx": 48, "yy": 51, "zz": 6.2, "direction": "N",
+        "lonXx": 2, "lonYy": 21, "lonZz": 1.5, "lonDirection": "E"
+      }
+    ],
+    "situationMap": "https://example.com/plan-situation.pdf",
+    "map": "https://example.com/plan-masse.pdf",
+    "ownershipDocument": "https://example.com/propriete.pdf"
+  },
+  "otherPlant": {
+    "names": ["AFFAIRE-001", "AFFAIRE-002"],
+    "power": 50
+  }
+}
