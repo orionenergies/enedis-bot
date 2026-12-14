@@ -16,6 +16,19 @@ async function acceptCookiesIfPresent(page: Page): Promise<void> {
   }
 }
 
+/** Modal d'info technique (migration) qui masque la liste au premier chargement. */
+export async function dismissInfoModalIfPresent(page: Page): Promise<void> {
+  const close = page.getByRole("button", { name: /^Fermer$/i });
+  const visible = await close
+    .waitFor({ state: "visible", timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (visible) {
+    await close.click();
+    await page.waitForTimeout(300);
+  }
+}
+
 /**
  * Login Enedis si le formulaire est présent.
  * Sélecteurs réels du portail (2026) :
@@ -52,10 +65,17 @@ export async function loginIfNeeded(
   if (await saveSession.count()) {
     const checked = await saveSession.isChecked().catch(() => false);
     if (!checked) {
-      await saveSession.check({ force: true }).catch(async () => {
-        const label = page.locator('label[for="save-session"]');
-        if (await label.count()) await label.click();
-      });
+      // Switch custom : check() Playwright échoue souvent → label / JS
+      const label = page.locator('label[for="save-session"]');
+      if (await label.count()) {
+        await label.click({ force: true });
+      } else {
+        await saveSession.evaluate((el: HTMLInputElement) => {
+          el.checked = true;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      }
     }
   }
 
@@ -69,6 +89,7 @@ export async function loginIfNeeded(
   ]);
   await waitReady(page);
   await acceptCookiesIfPresent(page);
+  await dismissInfoModalIfPresent(page);
 
   // Vérifie qu'on n'est plus sur la page login
   if (/\/Account\/Login/i.test(page.url())) {

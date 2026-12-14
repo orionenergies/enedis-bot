@@ -1,43 +1,51 @@
 import type { Page } from "playwright";
+import { dismissInfoModalIfPresent } from "./login.js";
 import { waitReady } from "./helpers.js";
 
 /**
  * Recherche "brouillon", duplique la 1re ligne, ouvre « Continuer ma demande ».
+ * Filtre client-side sur input[name=search-dossier] (pas de bouton Rechercher).
  */
 export async function duplicateDraftAndOpen(page: Page): Promise<void> {
+  await dismissInfoModalIfPresent(page);
+
   const search = page.locator('input[name="search-dossier"]');
   await search.waitFor({ state: "visible", timeout: 90_000 });
   await search.click();
   await search.fill("");
   await search.fill("brouillon");
-  await search.press("Enter").catch(() => undefined);
-  await page.waitForTimeout(1500);
+  // Filtrage client-side : pas besoin d'Enter
+  await page.waitForTimeout(2000);
 
-  // Menu ⋮ de la première ligne
-  const firstRowActions = page
-    .locator("button.row-actions__secondary, button.dropdown-toggle.row-actions__secondary")
-    .first();
-  await firstRowActions.waitFor({ state: "visible", timeout: 60_000 });
+  const firstRow = page.locator("#liste-dossiers tbody tr").first();
+  await firstRow.waitFor({ state: "visible", timeout: 60_000 });
+
+  const firstRowActions = firstRow.locator("button.row-actions__secondary").first();
+  await firstRowActions.waitFor({ state: "visible", timeout: 30_000 });
   await firstRowActions.click();
 
   const duplicate = page
-    .locator('[role="menuitem"], a.dropdown-item')
-    .filter({ hasText: /Dupliquer la demande/i })
+    .getByRole("menuitem", { name: /Dupliquer la demande/i })
+    .or(
+      page
+        .locator('[role="menuitem"], a.dropdown-item')
+        .filter({ hasText: /Dupliquer la demande/i }),
+    )
     .first();
   await duplicate.waitFor({ state: "visible", timeout: 15_000 });
   await duplicate.click();
 
-  const confirm = page
-    .locator("button")
-    .filter({ hasText: /^Confirmer$/i })
-    .first();
+  const confirm = page.locator("button").filter({ hasText: /^Confirmer$/i }).first();
   await confirm.waitFor({ state: "visible", timeout: 20_000 });
   await confirm.click();
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(2500);
   await waitReady(page);
 
+  // Après duplication, le nouveau brouillon est en tête
   const continueLink = page
-    .locator("div.row-actions__primary a, a.pracma-btn-primary")
+    .locator("#liste-dossiers tbody tr")
+    .first()
+    .locator(".row-actions__primary a.pracma-btn-primary, a.pracma-btn-primary")
     .filter({ hasText: /Continuer ma demande/i })
     .first();
   await continueLink.waitFor({ state: "visible", timeout: 90_000 });

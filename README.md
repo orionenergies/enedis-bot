@@ -28,8 +28,9 @@ Parsers :
 
 1. Ouvre le suivi dossier → accepte cookies si besoin  
 2. Login (`#user-mail` / `#user-password`, `#save-session`, Connexion)  
-3. Recherche `brouillon` → Dupliquer → Confirmer → Continuer ma demande  
-4. Coordonnées → Localisation → Production → Consommation (si `batteryInverter`) → Construction → Documents → Valider  
+3. Ferme le modal d’info s’il apparaît (`Fermer`)  
+4. Recherche `brouillon` (filtre client-side) → Dupliquer → Confirmer → Continuer ma demande  
+5. Coordonnées → Localisation → Production → Consommation (si `batteryInverter`) → Construction → Documents → Valider  
 
 En cas d’erreur d’étape : screenshot dans `.tmp/screenshots/`.
 
@@ -41,7 +42,8 @@ npm install
 npx playwright install chromium
 npm run typecheck
 npm test
-node scripts/smoke-login-page.mjs   # vérifie sélecteurs login (sans credentials)
+npm run smoke:login   # sélecteurs login (sans credentials)
+npm run smoke:auth    # login réel + présence de brouillons
 npm run dev
 ```
 
