@@ -100,12 +100,20 @@ export GCP_PROJECT=orion-bots GCP_REGION=europe-west9 STATIC_EGRESS_IP=true
 ./scripts/setup-cloudrun-static-egress.sh
 ```
 
+Service en production (Paris, `europe-west9`) :
+
+- **URL** : `https://enedis-bot-msfmfpghtq-od.a.run.app/`
+- **Health** : `https://enedis-bot-msfmfpghtq-od.a.run.app/health`
+
+Le service historique `orion-bot-enedis` (`europe-west1`) n'est pas modifié.
+
 Dans Make, module HTTP :
 
-- **URL** : celle affichée par le déploiement (`POST /` ou `POST /run`)
+- **URL** : `https://enedis-bot-msfmfpghtq-od.a.run.app/` (ou `/run`)
 - **Méthode** : `POST`
-- **Headers** : `Content-Type: application/json` et `x-api-key`
+- **Headers** : `Content-Type: application/json` et `x-api-key` (secret `api-key`)
 - **Body** : JSON `demand` (exemple ci-dessus)
+- **Timeout** : au moins 900 s
 
 ## Dev local
 
