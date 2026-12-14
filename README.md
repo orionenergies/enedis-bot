@@ -8,8 +8,8 @@ Bot HTTP déclenché par **Make** pour déposer une demande de raccordement Ened
 |---|---|
 | `ENEDIS_USERNAME` | Email de connexion Enedis (`#UserName`) |
 | `ENEDIS_PASSWORD` | Mot de passe Enedis (`#Password`) |
-| `MAKE_WEBHOOK_SECRET` | Jeton choisi pour authentifier Make (`X-Make-Secret`) — **à saisir** |
-| Secret GCP / Cloud Run | **Fourni ultérieurement** (déploiement) |
+
+L’authentification de l’appel Make → service se fait via les **identifiants Cloud Run** présents dans la requête (pas de secret applicatif Make).
 
 Ne jamais committer ces valeurs. Voir aussi `.env.example`.
 
@@ -20,7 +20,7 @@ Ne jamais committer ces valeurs. Voir aussi `.env.example`.
 Headers :
 
 - `Content-Type: application/json`
-- `X-Make-Secret: <MAKE_WEBHOOK_SECRET>` (ou `Authorization: Bearer …`)
+- Identifiants / jeton Cloud Run selon la config Make → Cloud Run
 
 Body (extrait) : `instruction` doit être `"demand"`. Tous les champs listés sont obligatoires sauf `plant.batteryInverter` et `otherPlant`.
 
@@ -69,7 +69,7 @@ Chaque élément de `plant.inverters` :
 ## Dev local
 
 ```bash
-cp .env.example .env   # renseigner les secrets
+cp .env.example .env   # renseigner les secrets Enedis
 npm install
 npx playwright install chromium
 npm run typecheck
@@ -86,11 +86,10 @@ docker build -t enedis-bot .
 docker run --rm -p 8080:8080 \
   -e ENEDIS_USERNAME=… \
   -e ENEDIS_PASSWORD=… \
-  -e MAKE_WEBHOOK_SECRET=… \
   enedis-bot
 ```
 
-Sur Cloud Run : timeout recommandé **≥ 900 s**, mémoire **≥ 2 GiB**, 1 CPU min (Chromium). Le secret GCP sera branché au déploiement.
+Sur Cloud Run : timeout recommandé **≥ 900 s**, mémoire **≥ 2 GiB**, 1 CPU min (Chromium).
 
 ## Structure
 
