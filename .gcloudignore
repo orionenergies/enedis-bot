@@ -1,0 +1,13 @@
+# Upload source Cloud Run : pas de secrets, pas de bruit
+.git/
+node_modules/
+dist/
+screenshots/
+tmp/
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+credentials.enc
+**/*.test.ts

@@ -1,0 +1,33 @@
+{
+  "name": "enedis-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bot Make → Cloud Run (Paris) pour les demandes Enedis : POST { instruction, ...arguments }",
+  "type": "module",
+  "main": "dist/server.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "dev": "tsx src/server.ts",
+    "orchestrator": "tsx src/index.ts",
+    "encrypt-credentials": "tsx src/credentials/encrypt-cli.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsx --test src/*.test.ts src/**/*.test.ts",
+    "deploy:cloudrun": "bash scripts/deploy-cloud-run.sh"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "express": "^4.21.2",
+    "playwright": "1.66.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
