@@ -77,6 +77,12 @@ export async function fillDocumentsAndValidate(
     .filter({ hasText: /Valider et accéder à la synthèse/i })
     .first();
   await validate.waitFor({ state: "visible", timeout: 30_000 });
+
+  // STOP_BEFORE_VALIDATE=true : atteint le bouton sans cliquer (smoke UI)
+  if ((process.env.STOP_BEFORE_VALIDATE ?? "").toLowerCase() === "true") {
+    return { finalUrl: page.url() };
+  }
+
   await validate.click();
   await page.waitForLoadState("domcontentloaded").catch(() => undefined);
   await waitReady(page);
