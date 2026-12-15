@@ -1,55 +1,40 @@
 import type { Page } from "playwright";
 import type { DemandBody } from "../types.js";
 import type { TempWorkspace } from "../files.js";
-import { checkByName, uploadByName, waitReady } from "./helpers.js";
+import { checkByName, goToBreadcrumb, uploadByName, waitReady } from "./helpers.js";
 
-/**
- * Coche les toggles d'attestation de DonneesExacte jusqu'à Signe (inclus),
- * sur l'étape Documents.
- */
-async function checkFinalToggles(page: Page): Promise<void> {
-  await page.locator('input[name="DonneesExacte"]').first().waitFor({
-    state: "attached",
-    timeout: 30_000,
-  });
-  await page.locator('input[name="Signe"]').first().waitFor({
-    state: "attached",
-    timeout: 30_000,
-  });
+/** Attestations finales + Valider : étape Échéance. */
+const ECHEANCE_TOGGLES = [
+  "DonneesExacte",
+  "Engagement",
+  "engagementS21",
+  "EngagementClient",
+  "Signe",
+] as const;
 
+async function checkEcheanceToggles(page: Page): Promise<void> {
+  // Prefer DOM range DonneesExacte → Signe when present
   const names = await page.evaluate(() => {
     const first = document.querySelector('input[name="DonneesExacte"]');
     const last = document.querySelector('input[name="Signe"]');
     if (!first || !last) return [] as string[];
-
     const all = Array.from(
       document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
     );
     const i0 = all.indexOf(first as HTMLInputElement);
     const i1 = all.indexOf(last as HTMLInputElement);
     if (i0 < 0 || i1 < 0 || i1 < i0) return [] as string[];
-
     return all
       .slice(i0, i1 + 1)
       .map((el) => el.getAttribute("name"))
       .filter((n): n is string => Boolean(n));
   });
 
-  if (names.length > 0) {
-    for (const name of names) {
-      await checkByName(page, name);
-    }
-    return;
+  const toCheck = names.length > 0 ? names : [...ECHEANCE_TOGGLES];
+  for (const name of toCheck) {
+    const el = page.locator(`input[name="${name}"]`);
+    if (await el.count()) await checkByName(page, name);
   }
-
-  await checkByName(page, "DonneesExacte");
-  const required = page.locator('input[type="checkbox"][required="required"]');
-  const count = await required.count();
-  for (let i = 0; i < count; i++) {
-    const name = await required.nth(i).getAttribute("name");
-    if (name) await checkByName(page, name);
-  }
-  await checkByName(page, "Signe");
 }
 
 export async function fillDocumentsAndValidate(
@@ -65,10 +50,27 @@ export async function fillDocumentsAndValidate(
     await uploadByName(page, "DocumentsAdministratifs0", plant.ownershipDocument, workspace);
   }
 
-  // Attestations en bas de l'étape Documents
+  // Toggles + Valider sont sur Échéance
+  await goToBreadcrumb(page, "Échéance");
+  await waitReady(page);
+
+  if (plant.serviceDate) {
+    const serviceDate = page
+      .locator(
+        'input[data-testid*="MiseEnService" i], input[name*="MiseEnService" i], input[name*="Date" i][data-testid*="Date" i]',
+      )
+      .first();
+    if ((await serviceDate.count()) && (await serviceDate.isVisible().catch(() => false))) {
+      const iso = plant.serviceDate;
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+      const display = m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
+      await serviceDate.fill(display).catch(() => undefined);
+    }
+  }
+
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForTimeout(400);
-  await checkFinalToggles(page);
+  await checkEcheanceToggles(page);
 
   const validate = page
     .locator("button")
