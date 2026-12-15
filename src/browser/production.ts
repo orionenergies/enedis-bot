@@ -40,6 +40,14 @@ export async function fillProduction(
     workspace,
   );
 
+  // Demande de raccordement indirect : Non (sauf indication contraire)
+  const indirectNon = page.locator('label[for="IsRaccIndirect1"], label[data-testid="IsRaccIndirect"]').filter({ hasText: /^Non$/i });
+  if (await page.locator('input[name="IsRaccIndirect"]').count()) {
+    const non = page.locator('label[for="IsRaccIndirect1"]').first();
+    if (await non.count()) await non.click();
+    else if (await indirectNon.count()) await indirectNon.first().click();
+  }
+
   if (otherPlant?.names?.length) {
     // Join des noms d'autres demandes
     const joined = otherPlant.names.join(", ").slice(0, 255);

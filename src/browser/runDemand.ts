@@ -9,6 +9,7 @@ import { fillCoordonnees } from "./coordonnees.js";
 import { fillConstruction } from "./construction.js";
 import { fillDocumentsAndValidate } from "./documents.js";
 import { duplicateDraftAndOpen } from "./duplicate.js";
+import { goToBreadcrumb } from "./helpers.js";
 import { fillLocalisation } from "./localisation.js";
 import { loginIfNeeded } from "./login.js";
 import { fillProduction } from "./production.js";
@@ -54,6 +55,9 @@ export async function runDemand(
     await page.goto(config.suiviDossierUrl, { waitUntil: "domcontentloaded" });
     await loginIfNeeded(page, credentials.username, credentials.password);
     await duplicateDraftAndOpen(page);
+    // Après « Continuer ma demande », l'UI peut ouvrir un autre onglet :
+    // forcer Coordonnées avant de saisir le SIRET bénéficiaire.
+    await goToBreadcrumb(page, "Coordonnées");
     await fillCoordonnees(page, body, workspace);
     await fillLocalisation(page, body);
     await fillProduction(page, body, workspace);
