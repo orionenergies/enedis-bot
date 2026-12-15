@@ -74,4 +74,40 @@ describe("validateOrchestratorInput", () => {
     assert.equal(body.plant.inverters[0].power, 45);
     assert.equal(body.plant.inverters[0].voltage, 400);
   });
+
+  it("accepte un SIRET avec virgule finale si le SIREN est le même", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    plant.companyNumber = "12345678900015,";
+    const body = validateOrchestratorInput({
+      ...sample,
+      spv: { ...(sample.spv as Record<string, unknown>), spvNumber: "12345678900015" },
+      plant,
+    });
+    assert.equal(body.plant.companyNumber, "12345678900015");
+    assert.equal(body.spv.spvNumber.slice(0, 9), body.plant.companyNumber.slice(0, 9));
+  });
+
+  it("refuse deux numéros dont le SIREN diffère", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    plant.companyNumber = "99999999900015";
+    assert.throws(
+      () => validateOrchestratorInput({ ...sample, plant }),
+      /SIREN différent : spv.spvNumber commence par 123456789, plant.companyNumber par 999999999/,
+    );
+  });
+
+  it("convertit les coordonnées lat/lon imbriquées", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    plant.coordinates = [
+      { lat: { deg: 45, min: 49, sec: "17.33", dir: "N" }, lon: { deg: 0, min: 38, sec: "13.46", dir: "E" } },
+      { lat: { deg: 45, min: 49, sec: "16.85", dir: "N" }, lon: { deg: 0, min: 38, sec: "13.72", dir: "E" } },
+      { lat: { deg: 45, min: 49, sec: "16.37", dir: "N" }, lon: { deg: 0, min: 38, sec: "11.94", dir: "E" } },
+      { lat: { deg: 45, min: 49, sec: "16.85", dir: "N" }, lon: { deg: 0, min: 38, sec: "11.67", dir: "E" } },
+    ];
+    const body = validateOrchestratorInput({ ...sample, plant });
+    assert.equal(body.plant.coordinates[0].xx, 45);
+    assert.equal(body.plant.coordinates[0].zz, 17.33);
+    assert.equal(body.plant.coordinates[0].lonXx, 0);
+    assert.equal(body.plant.coordinates[0].lonDirection, "E");
+  });
 });

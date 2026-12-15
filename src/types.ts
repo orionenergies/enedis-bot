@@ -3,6 +3,12 @@ import { z } from "zod";
 const nonEmptyString = z.string().min(1);
 const urlString = z.string().url();
 
+/** SIRET : 14 chiffres. Une virgule finale (export Make) est retirée. */
+const siretString = z.preprocess((value) => {
+  if (typeof value !== "string") return value;
+  return value.trim().replace(/,+$/g, "");
+}, z.string().regex(/^\d{14}$/, "14 chiffres attendus"));
+
 /** URL absente ou chaîne vide : pas de pièce jointe. */
 const optionalUrl = z.preprocess((value) => {
   if (value == null) return undefined;
@@ -69,7 +75,7 @@ export const OtherPlantSchema = z.object({
 
 export const SpvSchema = z.object({
   spvName: nonEmptyString,
-  spvNumber: nonEmptyString.min(14).max(14),
+  spvNumber: siretString,
   spvKbis: urlString,
   spvMandate: urlString,
 });
@@ -79,7 +85,7 @@ export const PlantSchema = z.object({
   name: nonEmptyString,
   address: nonEmptyString,
   gps: nonEmptyString,
-  companyNumber: nonEmptyString.min(14).max(14),
+  companyNumber: siretString,
   convertersPower: z.number().int(),
   maxConvertingPower: z.number().int(),
   energy: z.number(),

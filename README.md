@@ -37,7 +37,8 @@ Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `volt
 
 - **Adresse** : `"rue, code postal commune"`
 - **GPS** : `"latitude, longitude"` (décimal)
-- **Coordonnées** : 4 points, chacun avec latitude DMS (`xx`, `yy`, `zz`, `direction`) et longitude (`lonXx`, `lonYy`, `lonZz`, `lonDirection`)
+- **Coordonnées** : 4 points. Format Make : `lat` / `lon` avec `deg`, `min`, `sec`, `dir`. Le format plat `xx`, `yy`, `zz`, `direction`, `lonXx`… reste accepté.
+- **SIREN** : les 9 premiers chiffres de `spv.spvNumber` et de `plant.companyNumber` doivent être identiques. Sinon la requête est refusée avant le navigateur. Une virgule finale sur le numéro est ignorée.
 
 Réponse succès :
 

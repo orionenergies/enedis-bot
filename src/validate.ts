@@ -17,11 +17,39 @@ function formatZod(error: ZodError): string {
     ...new Set(
       error.issues
         .map((issue) => issue.message)
-        .filter((message) => message.startsWith("Valeurs acceptées")),
+        .filter(
+          (message) =>
+            message.startsWith("Valeurs acceptées") || message === "14 chiffres attendus",
+        ),
     ),
   ];
   const hint = hints.length ? ` (${hints.join(" ; ")})` : "";
   return `${label} : ${fields.join(", ")}${hint}`;
+}
+
+function asNumber(value: unknown): unknown {
+  if (typeof value === "string" && value.trim() !== "") return Number(value);
+  return value;
+}
+
+/** Make envoie lat/lon imbriqués ; le formulaire attend xx/yy/zz et lonXx/… */
+function normalizeCoordinate(point: unknown): unknown {
+  if (!point || typeof point !== "object" || Array.isArray(point)) return point;
+  const raw = point as Record<string, unknown>;
+  if ("xx" in raw || !raw.lat || !raw.lon) return raw;
+  if (typeof raw.lat !== "object" || typeof raw.lon !== "object") return raw;
+  const lat = raw.lat as Record<string, unknown>;
+  const lon = raw.lon as Record<string, unknown>;
+  return {
+    xx: lat.deg,
+    yy: lat.min,
+    zz: asNumber(lat.sec),
+    direction: lat.dir,
+    lonXx: lon.deg,
+    lonYy: lon.min,
+    lonZz: asNumber(lon.sec),
+    lonDirection: lon.dir,
+  };
 }
 
 function splitNames(names: unknown): unknown {
@@ -38,6 +66,13 @@ function splitNames(names: unknown): unknown {
  */
 function normalizePayload(raw: Record<string, unknown>): Record<string, unknown> {
   const next: Record<string, unknown> = { ...raw };
+  if (next.plant && typeof next.plant === "object" && !Array.isArray(next.plant)) {
+    const plant = { ...(next.plant as Record<string, unknown>) };
+    if (Array.isArray(plant.coordinates)) {
+      plant.coordinates = plant.coordinates.map(normalizeCoordinate);
+    }
+    next.plant = plant;
+  }
   const source = next.otherPlants ?? next.otherPlant;
   delete next.otherPlants;
   if (source == null) {
@@ -75,5 +110,17 @@ export function validateOrchestratorInput(input: unknown): DemandBody {
   if (!parsed.success) {
     throw new ValidationError(formatZod(parsed.error));
   }
+  assertSameSiren(parsed.data.spv.spvNumber, parsed.data.plant.companyNumber);
   return parsed.data;
+}
+
+/** Les 9 premiers chiffres (SIREN) de la SPV et de la centrale doivent être identiques. */
+function assertSameSiren(spvNumber: string, companyNumber: string): void {
+  const spvSiren = spvNumber.slice(0, 9);
+  const plantSiren = companyNumber.slice(0, 9);
+  if (spvSiren !== plantSiren) {
+    throw new ValidationError(
+      `SIREN différent : spv.spvNumber commence par ${spvSiren}, plant.companyNumber par ${plantSiren}`,
+    );
+  }
 }
