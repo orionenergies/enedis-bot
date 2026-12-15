@@ -60,7 +60,7 @@ Les valeurs ne sont **pas** dans le dépôt. Elles restent dans Secret Manager (
 
 | Variable Cloud Run | Secret Manager | Rôle |
 |--------------------|----------------|------|
-| `ENEDIS_USERNAME` | `enedis-username` | Email de connexion (`#UserName`) |
+| `ENEDIS_USERNAME` | `enedis-username` | Email de connexion (`#user-mail`, ancien `#UserName`) |
 | `ENEDIS_PASSWORD` | `enedis-password` | Mot de passe (`#Password`) |
 | `API_KEY` | `api-key` | Header `x-api-key` (secret partagé, jamais écrasé par ce script) |
 
@@ -141,7 +141,7 @@ npm run orchestrator < examples/demand.sample.json
 ## Parcours `demand`
 
 1. Suivi de dossier Enedis
-2. Login si le formulaire est affiché (session active cochée)
+2. Bandeau cookies, puis login si le formulaire est affiché (`#user-mail` / `#user-password`, session active cochée)
 3. Recherche `brouillon` → Dupliquer → Confirmer → Continuer ma demande
 4. Coordonnées → Localisation → Production → Consommation si batterie → Construction → Documents → Valider
 
