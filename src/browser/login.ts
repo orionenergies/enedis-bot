@@ -4,7 +4,7 @@ import { waitReady } from "./helpers.js";
 async function acceptCookies(page: Page): Promise<void> {
   const accept = page
     .locator("button.cookies-accept-all")
-    .or(page.getByRole("button", { name: "Accepter les cookies" }))
+    .or(page.getByRole("button", { name: /Accepter les cookies/i }))
     .first();
   const visible = await accept
     .waitFor({ state: "visible", timeout: 4_000 })
@@ -15,6 +15,18 @@ async function acceptCookies(page: Page): Promise<void> {
   await accept.waitFor({ state: "hidden", timeout: 5_000 }).catch(() => undefined);
 }
 
+/** Modal d'info technique (migration) qui masque la liste au premier chargement. */
+export async function dismissInfoModalIfPresent(page: Page): Promise<void> {
+  const close = page.getByRole("button", { name: /^Fermer$/i });
+  const visible = await close
+    .waitFor({ state: "visible", timeout: 5_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!visible) return;
+  await close.click();
+  await page.waitForTimeout(300);
+}
+
 export async function loginIfNeeded(
   page: Page,
   username: string,
@@ -23,9 +35,9 @@ export async function loginIfNeeded(
   await waitReady(page);
   await acceptCookies(page);
 
-  const userField = page.locator("#user-mail, input[name='UserName'], #UserName").first();
-  const appears = await userField
-    .waitFor({ state: "visible", timeout: 8_000 })
+  const email = page.locator("#user-mail, input[name='UserName'], #UserName").first();
+  const appears = await email
+    .waitFor({ state: "visible", timeout: 10_000 })
     .then(() => true)
     .catch(() => false);
 
@@ -33,18 +45,31 @@ export async function loginIfNeeded(
     return;
   }
 
-  await userField.fill(username);
+  await email.fill(username);
   await page.locator("#user-password, input[name='Password'], #Password").first().fill(password);
 
   const saveSession = page.locator("#save-session");
   if (await saveSession.count()) {
     const checked = await saveSession.isChecked().catch(() => false);
     if (!checked) {
-      await saveSession.check({ force: true });
+      const label = page.locator('label[for="save-session"]');
+      if (await label.count()) {
+        await label.click({ force: true });
+      } else {
+        await saveSession.evaluate((el: HTMLInputElement) => {
+          el.checked = true;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      }
     }
   }
 
-  await page.locator("button.pracma-btn-primary--large").filter({ hasText: "Connexion" }).click();
+  const submit = page
+    .locator('button[type="submit"].pracma-btn-primary--large, button.pracma-btn-primary--large')
+    .filter({ hasText: /Connexion/i })
+    .first();
+  await submit.click();
 
   const leftLogin = page
     .waitForURL((url) => !url.pathname.includes("/Account/Login"), { timeout: 20_000 })
@@ -64,4 +89,6 @@ export async function loginIfNeeded(
   }
 
   await waitReady(page);
+  await acceptCookies(page);
+  await dismissInfoModalIfPresent(page);
 }

@@ -13,6 +13,8 @@
     "encrypt-credentials": "tsx src/credentials/encrypt-cli.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test src/*.test.ts src/**/*.test.ts",
+    "smoke:login": "node scripts/smoke-login-page.mjs",
+    "smoke:auth": "node scripts/smoke-login-auth.mjs",
     "deploy:cloudrun": "bash scripts/deploy-cloud-run.sh"
   },
   "engines": {

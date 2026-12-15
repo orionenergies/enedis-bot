@@ -10,3 +10,4 @@ test-results/
 screenshots/
 *.log
 .DS_Store
+/opt/cursor/artifacts/

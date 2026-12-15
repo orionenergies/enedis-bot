@@ -130,6 +130,7 @@ npm install
 npx playwright install chromium
 npm run typecheck
 npm test
+npm run smoke:login
 npm run dev
 ```
 
@@ -141,7 +142,7 @@ npm run orchestrator < examples/demand.sample.json
 ## Parcours `demand`
 
 1. Suivi de dossier Enedis
-2. Bandeau cookies, puis login si le formulaire est affiché (`#user-mail` / `#user-password`, session active cochée)
+2. Bandeau cookies, puis login si le formulaire est affiché (`#user-mail` / `#user-password`, session active cochée). La modale « Fermer » est fermée si elle masque la liste
 3. Recherche `brouillon` → Dupliquer → Confirmer → Continuer ma demande
 4. Coordonnées → Localisation → Production → Consommation si batterie → Construction → Documents → Valider
 

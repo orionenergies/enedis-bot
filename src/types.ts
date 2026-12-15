@@ -104,12 +104,14 @@ export const PlantSchema = z.object({
   ownershipDocument: optionalUrl,
 });
 
-export const DemandBodySchema = z.object({
-  instruction: z.literal("demand"),
-  spv: SpvSchema,
-  plant: PlantSchema,
-  otherPlant: OtherPlantSchema.optional(),
-});
+export const DemandBodySchema = z
+  .object({
+    instruction: z.literal("demand"),
+    spv: SpvSchema,
+    plant: PlantSchema,
+    otherPlant: OtherPlantSchema.optional(),
+  })
+  .passthrough();
 
 export type DemandBody = z.infer<typeof DemandBodySchema>;
 export type Inverter = z.infer<typeof InverterSchema>;
