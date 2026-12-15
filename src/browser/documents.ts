@@ -57,7 +57,9 @@ export async function fillDocumentsAndValidate(
 
   await uploadByName(page, "PlanSituation", plant.situationMap, workspace);
   await uploadByName(page, "PlanMasse", plant.map, workspace);
-  await uploadByName(page, "DocumentsAdministratifs0", plant.ownershipDocument, workspace);
+  if (plant.ownershipDocument) {
+    await uploadByName(page, "DocumentsAdministratifs0", plant.ownershipDocument, workspace);
+  }
 
   await checkFinalToggles(page);
 

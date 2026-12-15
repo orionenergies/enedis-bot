@@ -13,13 +13,19 @@ Le compte Enedis est partagé : le service tourne avec `--concurrency 1` et `--m
 
 Instructions acceptées (après trim / lower) : **`demand`**.
 
+`plant.projectType` : **`Construction`**, **`Rénovation`** ou **`Batterie`** (casse et accents ignorés).
+
 En production, Make envoie le header `x-api-key` (secret Secret Manager partagé `api-key`, le même que `orion-bot-enedis` et consuel). Hors production, sans `API_KEY`, le contrôle est désactivé.
 
 Timeout Cloud Run : **900 s**. Prévoir un timeout Make au moins aussi long.
 
 ### Body `demand`
 
-Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (voir [`examples/demand.sample.json`](examples/demand.sample.json)). Optionnels : `plant.batteryInverter`, `otherPlant`.
+Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (voir [`examples/demand.sample.json`](examples/demand.sample.json)). Optionnels : `plant.batteryInverter`, `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
+
+Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `voltage`, `xImpedance` et `rImpedance`. Ces trois dernières alimentent le formulaire ; il n’y a plus de valeur figée.
+
+`otherPlants.names` : un **tableau de chaînes**, une entrée par champ `NumeroAffaire` de l’étape Construction. La zone de texte Production (`RefAutresDemandes`, 255 caractères) est la jointure de ce tableau par `, `. Une chaîne `"A,B,C"` est aussi acceptée et découpée sur les virgules. Le tableau est le format à utiliser dans Make : un nom qui contient une virgule resterait entier.
 
 ```json
 {

@@ -26,7 +26,9 @@ export async function fillProduction(
 
   await fillByTestId(page, "PmaxActuelleInj", plant.convertersPower);
   await fillByTestId(page, "PraccordementInjection", plant.maxConvertingPower);
-  await uploadByName(page, "AttestationBridage", plant.powerLimitingDocument, workspace);
+  if (plant.powerLimitingDocument) {
+    await uploadByName(page, "AttestationBridage", plant.powerLimitingDocument, workspace);
+  }
   await fillByTestId(page, "ProductiviteAnnuelle", plant.energy);
   await fillByTestId(page, "NbGroupesStockage", plant.convertersNumber);
   await fillByTestId(page, "PuissanceCrete", plant.power);

@@ -13,7 +13,42 @@ function formatZod(error: ZodError): string {
     fields.length === 1
       ? "Paramètre requis manquant ou invalide"
       : "Paramètres requis manquants ou invalides";
-  return `${label} : ${fields.join(", ")}`;
+  const hints = [
+    ...new Set(
+      error.issues
+        .map((issue) => issue.message)
+        .filter((message) => message.startsWith("Valeurs acceptées")),
+    ),
+  ];
+  const hint = hints.length ? ` (${hints.join(" ; ")})` : "";
+  return `${label} : ${fields.join(", ")}${hint}`;
+}
+
+function splitNames(names: unknown): unknown {
+  if (typeof names !== "string") return names;
+  return names
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+}
+
+/**
+ * `otherPlants` (Make) ou `otherPlant`, names en tableau ou en chaîne séparée par des virgules.
+ * Le formulaire Construction a un champ NumeroAffaire par nom : le tableau est la forme interne.
+ */
+function normalizePayload(raw: Record<string, unknown>): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...raw };
+  const source = next.otherPlants ?? next.otherPlant;
+  delete next.otherPlants;
+  if (source == null) {
+    delete next.otherPlant;
+    return next;
+  }
+  if (typeof source === "object" && !Array.isArray(source)) {
+    const obj = source as Record<string, unknown>;
+    next.otherPlant = { ...obj, names: splitNames(obj.names) };
+  }
+  return next;
 }
 
 /**
@@ -25,7 +60,7 @@ export function validateOrchestratorInput(input: unknown): DemandBody {
     throw new ValidationError("Body JSON invalide : objet attendu");
   }
 
-  const raw = input as Record<string, unknown>;
+  const raw = normalizePayload(input as Record<string, unknown>);
   const instruction = String(raw.instruction ?? "").trim().toLowerCase();
   if (!instruction) {
     throw new ValidationError("Paramètre requis manquant : instruction");

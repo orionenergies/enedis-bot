@@ -28,8 +28,11 @@
         "maxPower": 50,
         "number": 2,
         "manual": "https://example.com/manuel-sma.pdf",
-        "nominalPower": 45,
-        "current": 72.5
+        "power": 45,
+        "current": 72.5,
+        "voltage": 400,
+        "xImpedance": 25.7,
+        "rImpedance": 0.007
       }
     ],
     "coordinates": [

@@ -32,4 +32,46 @@ describe("validateOrchestratorInput", () => {
     const { plant: _plant, ...rest } = sample;
     assert.throws(() => validateOrchestratorInput(rest), /plant/);
   });
+
+  it("normalise le type de projet", () => {
+    const plant = sample.plant as Record<string, unknown>;
+    const body = validateOrchestratorInput({
+      ...sample,
+      plant: { ...plant, projectType: "  rénovation " },
+    });
+    assert.equal(body.plant.projectType, "Rénovation");
+  });
+
+  it("refuse un type de projet hors liste", () => {
+    const plant = sample.plant as Record<string, unknown>;
+    assert.throws(
+      () =>
+        validateOrchestratorInput({
+          ...sample,
+          plant: { ...plant, projectType: "🆕 Construction" },
+        }),
+      /Construction, Rénovation, Batterie/,
+    );
+  });
+
+  it("découpe otherPlants.names et ignore les pièces vides", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    plant.powerLimitingDocument = "";
+    plant.ownershipDocument = "";
+    const body = validateOrchestratorInput({
+      ...sample,
+      plant,
+      otherPlant: undefined,
+      otherPlants: { power: 367, names: "CHEZ BOIGE C-C, CHEZ BOIGE C-B,CHEZ BOIGE C-D" },
+    });
+    assert.equal(body.plant.powerLimitingDocument, undefined);
+    assert.equal(body.plant.ownershipDocument, undefined);
+    assert.deepEqual(body.otherPlant?.names, [
+      "CHEZ BOIGE C-C",
+      "CHEZ BOIGE C-B",
+      "CHEZ BOIGE C-D",
+    ]);
+    assert.equal(body.plant.inverters[0].power, 45);
+    assert.equal(body.plant.inverters[0].voltage, 400);
+  });
 });

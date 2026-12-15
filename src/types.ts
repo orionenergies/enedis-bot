@@ -2,15 +2,46 @@ import { z } from "zod";
 
 const nonEmptyString = z.string().min(1);
 const urlString = z.string().url();
-const positiveInt = z.number().int().nonnegative();
+
+/** URL absente ou chaîne vide : pas de pièce jointe. */
+const optionalUrl = z.preprocess((value) => {
+  if (value == null) return undefined;
+  if (typeof value === "string" && value.trim() === "") return undefined;
+  return value;
+}, z.string().url().optional());
+
+const PROJECT_TYPES = {
+  construction: "Construction",
+  renovation: "Rénovation",
+  batterie: "Batterie",
+} as const;
+
+export const ProjectTypeSchema = z.string().trim().transform((value, ctx) => {
+  const key = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  const canonical = PROJECT_TYPES[key as keyof typeof PROJECT_TYPES];
+  if (!canonical) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Valeurs acceptées : Construction, Rénovation, Batterie",
+    });
+    return z.NEVER;
+  }
+  return canonical;
+});
 
 export const InverterSchema = z.object({
   model: nonEmptyString,
   maxPower: z.number(),
   number: z.number().positive(),
   manual: urlString,
-  nominalPower: z.number(),
+  power: z.number(),
   current: z.number(),
+  voltage: z.number(),
+  xImpedance: z.number(),
+  rImpedance: z.number(),
 });
 
 /**
@@ -29,14 +60,7 @@ export const CoordinateSchema = z.object({
   lonDirection: nonEmptyString,
 });
 
-export const BatteryInverterSchema = z.object({
-  model: nonEmptyString,
-  maxPower: z.number(),
-  number: z.number().positive(),
-  manual: urlString,
-  nominalPower: z.number(),
-  current: z.number(),
-});
+export const BatteryInverterSchema = InverterSchema;
 
 export const OtherPlantSchema = z.object({
   names: z.array(nonEmptyString).min(1),
@@ -51,7 +75,7 @@ export const SpvSchema = z.object({
 });
 
 export const PlantSchema = z.object({
-  projectType: nonEmptyString,
+  projectType: ProjectTypeSchema,
   name: nonEmptyString,
   address: nonEmptyString,
   gps: nonEmptyString,
@@ -60,7 +84,7 @@ export const PlantSchema = z.object({
   maxConvertingPower: z.number().int(),
   energy: z.number(),
   power: z.number(),
-  powerLimitingDocument: urlString,
+  powerLimitingDocument: optionalUrl,
   offerDocument: urlString,
   convertersNumber: z.number().int(),
   offerName: nonEmptyString,
@@ -71,7 +95,7 @@ export const PlantSchema = z.object({
   batteryInverter: BatteryInverterSchema.optional(),
   situationMap: urlString,
   map: urlString,
-  ownershipDocument: urlString,
+  ownershipDocument: optionalUrl,
 });
 
 export const DemandBodySchema = z.object({

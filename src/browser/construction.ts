@@ -29,17 +29,17 @@ async function fillInverterDetailBlock(
   workspace: TempWorkspace,
 ): Promise<void> {
   await uploadByName(page, `onduleurRefDoc-${index}`, inverter.manual, workspace);
-  await fillByTestId(page, `onduleurPuissance-${index}`, inverter.nominalPower);
+  await fillByTestId(page, `onduleurPuissance-${index}`, inverter.power);
   await fillByTestId(page, `onduleurPuissanceMax-${index}`, inverter.maxPower);
   await fillByTestId(page, `onduleurCourantNominal-${index}`, inverter.current);
 
   await clickRadioById(page, `onduleurTypeElec-${index}1`);
   await clickRadioById(page, `onduleurTypeConnexion-${index}1`);
-  await fillByTestId(page, `onduleurTensionAssigne-${index}`, 400);
+  await fillByTestId(page, `onduleurTensionAssigne-${index}`, inverter.voltage);
   await clickRadioById(page, `onduleurSchemaTransfo-${index}0`);
 
-  await fillByTestId(page, `onduleurPr-${index}`, "0.007");
-  await fillByTestId(page, `onduleurXr-${index}`, "25.7");
+  await fillByTestId(page, `onduleurPr-${index}`, inverter.rImpedance);
+  await fillByTestId(page, `onduleurXr-${index}`, inverter.xImpedance);
 }
 
 async function fillPoint(
@@ -112,19 +112,7 @@ export async function fillConstruction(
   if (plant.batteryInverter) {
     await clickAdd(page, "Onduleur-add", 1);
     const bi = plant.batteryInverter;
-    await fillInverterDetailBlock(
-      page,
-      n,
-      {
-        model: bi.model,
-        maxPower: bi.maxPower,
-        number: bi.number,
-        manual: bi.manual,
-        nominalPower: bi.nominalPower,
-        current: bi.current,
-      },
-      workspace,
-    );
+    await fillInverterDetailBlock(page, n, bi, workspace);
   }
 
   await goToBreadcrumb(page, "Documents");
