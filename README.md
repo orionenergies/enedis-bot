@@ -27,6 +27,8 @@ Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `volt
 
 `otherPlants.names` : un **tableau de chaînes**, une entrée par champ `NumeroAffaire` de l’étape Construction. La zone de texte Production (`RefAutresDemandes`, 255 caractères) est la jointure de ce tableau par `, `. Une chaîne `"A,B,C"` est aussi acceptée et découpée sur les virgules. Le tableau est le format à utiliser dans Make : un nom qui contient une virgule resterait entier.
 
+`otherPlants.power` : puissance Q déclarée à l’étape Construction (radio « Oui » puis champ `input.puissance-q`).
+
 ```json
 {
   "instruction": "demand",
@@ -35,7 +37,7 @@ Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `volt
 }
 ```
 
-- **Adresse** : `"rue, code postal commune"` — la commune du formulaire est recherchée **par le nom de commune seul** (sans le code postal)
+- **Adresse** : `"rue, code postal commune"` — la commune du formulaire est recherchée **par le nom de commune seul** (sans le code postal). **Ne pas** remplir code postal ni code INSEE : la sélection de la commune les met à jour.
 - Smoke UI : `STOP_BEFORE_VALIDATE=true` atteint le bouton **Valider** (Échéance) sans cliquer
 - **GPS** : `"latitude, longitude"` (décimal)
 - **Coordonnées** : 4 points. Format Make : `lat` / `lon` avec `deg`, `min`, `sec`, `dir`. Le format plat `xx`, `yy`, `zz`, `direction`, `lonXx`… reste accepté.

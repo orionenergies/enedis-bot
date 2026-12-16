@@ -102,6 +102,16 @@ export async function fillConstruction(
     );
   }
 
+  // Puissance Q (otherPlants.power) — Oui puis champ .puissance-q (id dynamique)
+  if (otherPlant) {
+    const puissanceQOui = page.locator('label[for="PuissanceQ0"]').first();
+    await puissanceQOui.waitFor({ state: "visible", timeout: 30_000 });
+    await puissanceQOui.click();
+    const puissanceQ = page.locator("input.puissance-q").first();
+    await puissanceQ.waitFor({ state: "visible", timeout: 15_000 });
+    await puissanceQ.fill(String(otherPlant.power));
+  }
+
   // Autres affaires / contrats
   if (otherPlant?.names?.length) {
     await clickAdd(page, "CoupleAffaireContrat-add", otherPlant.names.length);

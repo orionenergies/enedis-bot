@@ -106,7 +106,8 @@ async function fillGpsIfPresent(page: Page, gps: string): Promise<void> {
 
 export async function fillLocalisation(page: Page, body: DemandBody): Promise<void> {
   const { plant } = body;
-  const { street, city, postalCode } = parseAddress(plant.address);
+  // CP / INSEE : jamais saisis ici — la sélection de la commune les met à jour.
+  const { street, city } = parseAddress(plant.address);
 
   await fillByTestId(page, "localisationNomInstallation", plant.name);
   await fillByTestId(page, "localisationSiret", plant.companyNumber);
@@ -115,14 +116,6 @@ export async function fillLocalisation(page: Page, body: DemandBody): Promise<vo
 
   // Enedis limite l'adresse chantier à 38 caractères
   await fillByTestId(page, "localisationAdresse", street.slice(0, 38));
-
-  // CP si champ éditable présent
-  const cp = page.locator(
-    '[data-testid="localisationCodePostal"], input[name="localisationCodePostal"], #localisationCodePostal',
-  ).first();
-  if (await cp.count()) {
-    await cp.fill(postalCode).catch(() => undefined);
-  }
 
   await fillCommune(page, city);
   await fillGpsIfPresent(page, plant.gps);
