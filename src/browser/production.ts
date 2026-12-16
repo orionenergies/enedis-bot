@@ -27,6 +27,12 @@ export async function fillProduction(
   await fillByTestId(page, "PmaxActuelleInj", plant.convertersPower);
   await fillByTestId(page, "PraccordementInjection", plant.maxConvertingPower);
   if (plant.powerLimitingDocument) {
+    // Sans « Oui, par bridage statique », le champ AttestationBridage n'existe pas.
+    const bridageOui = page.locator('label[for="IsBridagePointLivraison0"]').first();
+    if (await bridageOui.count()) {
+      await bridageOui.click();
+      await page.waitForTimeout(400);
+    }
     await uploadByName(page, "AttestationBridage", plant.powerLimitingDocument, workspace);
   }
   await fillByTestId(page, "ProductiviteAnnuelle", plant.energy);
