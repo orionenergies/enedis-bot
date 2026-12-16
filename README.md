@@ -39,6 +39,7 @@ Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `volt
 - Smoke UI : `STOP_BEFORE_VALIDATE=true` atteint le bouton **Valider** (Échéance) sans cliquer
 - **GPS** : `"latitude, longitude"` (décimal)
 - **Coordonnées** : 4 points. Format Make : `lat` / `lon` avec `deg`, `min`, `sec`, `dir`. Le format plat `xx`, `yy`, `zz`, `direction`, `lonXx`… reste accepté.
+- **Documents** : un seul lien `http(s)` par champ (`spvKbis`, `spvMandate`, `offerDocument`, `electricScheme`, `situationMap`, `map`, manuels onduleurs, etc.). Plusieurs URLs collées → erreur de validation.
 - **SIREN** : les 9 premiers chiffres de `spv.spvNumber` et de `plant.companyNumber` doivent être identiques. Sinon la requête est refusée avant le navigateur. Une virgule finale sur le numéro est ignorée.
 
 Réponse succès :

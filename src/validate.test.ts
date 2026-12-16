@@ -110,4 +110,14 @@ describe("validateOrchestratorInput", () => {
     assert.equal(body.plant.coordinates[0].lonXx, 0);
     assert.equal(body.plant.coordinates[0].lonDirection, "E");
   });
+
+  it("refuse plusieurs liens dans un même type de document", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    plant.situationMap =
+      "https://example.com/a.pdf, https://example.com/b.pdf, https://example.com/c.pdf";
+    assert.throws(
+      () => validateOrchestratorInput({ ...sample, plant }),
+      /Plusieurs liens dans plant\.situationMap \(3\)/,
+    );
+  });
 });
