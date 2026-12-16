@@ -120,4 +120,18 @@ describe("validateOrchestratorInput", () => {
       /Plusieurs liens dans plant\.situationMap \(3\)/,
     );
   });
+
+  it("accepte les anciens noms convert* comme alias de invert*", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    delete plant.invertersPower;
+    delete plant.maxInvertingPower;
+    delete plant.invertersNumber;
+    plant.convertersPower = 111;
+    plant.maxConvertingPower = 222;
+    plant.convertersNumber = 3;
+    const body = validateOrchestratorInput({ ...sample, plant });
+    assert.equal(body.plant.invertersPower, 111);
+    assert.equal(body.plant.maxInvertingPower, 222);
+    assert.equal(body.plant.invertersNumber, 3);
+  });
 });

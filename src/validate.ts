@@ -71,6 +71,16 @@ function normalizePayload(raw: Record<string, unknown>): Record<string, unknown>
     if (Array.isArray(plant.coordinates)) {
       plant.coordinates = plant.coordinates.map(normalizeCoordinate);
     }
+    // Anciens noms Make « convert* » → « invert* »
+    const renames: Array<[string, string]> = [
+      ["convertersPower", "invertersPower"],
+      ["maxConvertingPower", "maxInvertingPower"],
+      ["convertersNumber", "invertersNumber"],
+    ];
+    for (const [from, to] of renames) {
+      if (plant[to] == null && plant[from] != null) plant[to] = plant[from];
+      delete plant[from];
+    }
     next.plant = plant;
   }
   const source = next.otherPlants ?? next.otherPlant;

@@ -25,6 +25,8 @@ Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (
 
 Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `voltage`, `xImpedance` et `rImpedance`. Ces trois dernières alimentent le formulaire ; il n’y a plus de valeur figée.
 
+Puissances / effectifs onduleurs : `invertersPower`, `maxInvertingPower`, `invertersNumber` (anciens noms `convertersPower` / `maxConvertingPower` / `convertersNumber` encore acceptés en entrée).
+
 `otherPlants.names` : un **tableau de chaînes**, une entrée par champ `NumeroAffaire` de l’étape Construction. La zone de texte Production (`RefAutresDemandes`, 255 caractères) est la jointure de ce tableau par `, `. Une chaîne `"A,B,C"` est aussi acceptée et découpée sur les virgules. Le tableau est le format à utiliser dans Make : un nom qui contient une virgule resterait entier.
 
 `otherPlants.power` : puissance Q déclarée à l’étape Construction (radio « Oui » puis champ `input.puissance-q`).

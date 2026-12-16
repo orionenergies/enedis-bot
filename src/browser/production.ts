@@ -24,8 +24,8 @@ export async function fillProduction(
     await page.locator('label[data-testid="BTInjection"]').click();
   }
 
-  await fillByTestId(page, "PmaxActuelleInj", plant.convertersPower);
-  await fillByTestId(page, "PraccordementInjection", plant.maxConvertingPower);
+  await fillByTestId(page, "PmaxActuelleInj", plant.invertersPower);
+  await fillByTestId(page, "PraccordementInjection", plant.maxInvertingPower);
   if (plant.powerLimitingDocument) {
     // Sans « Oui, par bridage dynamique », le champ AttestationBridage n'existe pas.
     const bridageOui = page.locator('label[for="IsBridagePointLivraison1"]').first();
@@ -36,7 +36,7 @@ export async function fillProduction(
     await uploadByName(page, "AttestationBridage", plant.powerLimitingDocument, workspace);
   }
   await fillByTestId(page, "ProductiviteAnnuelle", plant.energy);
-  await fillByTestId(page, "NbGroupesStockage", plant.convertersNumber);
+  await fillByTestId(page, "NbGroupesStockage", plant.invertersNumber);
   await fillByTestId(page, "PuissanceCrete", plant.power);
   await fillByTestId(page, "NumeroLaureatAos", plant.offerName);
   await uploadByName(
