@@ -17,6 +17,8 @@ Instructions acceptées (après trim / lower) : **`demand`**.
 
 En production, Make envoie le header `x-api-key` (secret Secret Manager partagé `api-key`, le même que `orion-bot-enedis` et consuel). Hors production, sans `API_KEY`, le contrôle est désactivé.
 
+Smoke UI (par requête Cloud Run / Make) : header `x-stop-before-validate: true` — le parcours s’arrête quand le bouton **Valider et accéder à la synthèse** est visible, sans cliquer. Équivalent local / CLI : env `STOP_BEFORE_VALIDATE=true` (le header prime sur l’env si les deux sont présents).
+
 Timeout Cloud Run : **900 s**. Prévoir un timeout Make au moins aussi long.
 
 ### Body `demand`
@@ -48,7 +50,7 @@ Puissances / effectifs onduleurs : `invertersPower`, `maxInvertingPower`, `inver
 ```
 
 - **Adresse** : `"rue, code postal commune"` — la commune du formulaire est recherchée **par le nom de commune seul** (sans le code postal). **Ne pas** remplir code postal ni code INSEE : la sélection de la commune les met à jour.
-- Smoke UI : `STOP_BEFORE_VALIDATE=true` atteint le bouton **Valider** (Échéance) sans cliquer
+- Smoke UI : header `x-stop-before-validate: true` (ou env `STOP_BEFORE_VALIDATE=true`) atteint le bouton **Valider** (Échéance) sans cliquer
 - **GPS** : `"latitude, longitude"` (décimal)
 - **Coordonnées** : 4 points. Format Make : `lat` / `lon` avec `deg`, `min`, `sec`, `dir`. Le format plat `xx`, `yy`, `zz`, `direction`, `lonXx`… reste accepté.
 - **Documents** : un seul lien `http(s)` par champ (`spvKbis`, `spvMandate`, `offerDocument`, `electricScheme`, `situationMap`, `map`, manuels onduleurs, etc.). Plusieurs URLs collées → erreur de validation.
@@ -144,7 +146,7 @@ Dans Make, module HTTP :
 
 - **URL** : `https://enedis-bot-msfmfpghtq-od.a.run.app/` (ou `/run`)
 - **Méthode** : `POST`
-- **Headers** : `Content-Type: application/json` et `x-api-key` (secret `api-key`)
+- **Headers** : `Content-Type: application/json` et `x-api-key` (secret `api-key`) ; optionnel `x-stop-before-validate: true`
 - **Body** : JSON `demand` (exemple ci-dessus)
 - **Timeout** : au moins 900 s
 
