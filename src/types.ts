@@ -121,6 +121,18 @@ export const PlantSchema = z.object({
 export const DemandBodySchema = z
   .object({
     instruction: z.literal("demand"),
+    /** Smoke UI : atteint le bouton Valider sans cliquer. */
+    stopBeforeValidate: z.preprocess((value) => {
+      if (value === undefined || value === null || value === "") return false;
+      if (typeof value === "boolean") return value;
+      if (typeof value === "number") return value === 1;
+      if (typeof value === "string") {
+        const v = value.trim().toLowerCase();
+        if (v === "true" || v === "1" || v === "yes") return true;
+        if (v === "false" || v === "0" || v === "no") return false;
+      }
+      return value;
+    }, z.boolean()).optional().default(false),
     spv: SpvSchema,
     plant: PlantSchema,
     otherPlant: OtherPlantSchema.optional(),

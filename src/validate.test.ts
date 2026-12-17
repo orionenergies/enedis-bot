@@ -13,6 +13,22 @@ describe("validateOrchestratorInput", () => {
     assert.equal(body.instruction, "demand");
     assert.equal(body.plant.name, "Centrale Demo");
     assert.equal(body.plant.coordinates.length, 4);
+    assert.equal(body.stopBeforeValidate, false);
+  });
+
+  it("accepte stopBeforeValidate (boolean ou chaîne)", () => {
+    assert.equal(
+      validateOrchestratorInput({ ...sample, stopBeforeValidate: true }).stopBeforeValidate,
+      true,
+    );
+    assert.equal(
+      validateOrchestratorInput({ ...sample, stopBeforeValidate: "true" }).stopBeforeValidate,
+      true,
+    );
+    assert.equal(
+      validateOrchestratorInput({ ...sample, stopBeforeValidate: "false" }).stopBeforeValidate,
+      false,
+    );
   });
 
   it("normalise la casse de l'instruction", () => {

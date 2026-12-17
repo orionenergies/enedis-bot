@@ -17,13 +17,11 @@ Instructions acceptées (après trim / lower) : **`demand`**.
 
 En production, Make envoie le header `x-api-key` (secret Secret Manager partagé `api-key`, le même que `orion-bot-enedis` et consuel). Hors production, sans `API_KEY`, le contrôle est désactivé.
 
-Smoke UI (par requête Cloud Run / Make) : header `x-stop-before-validate: true` — le parcours s’arrête quand le bouton **Valider et accéder à la synthèse** est visible, sans cliquer. Équivalent local / CLI : env `STOP_BEFORE_VALIDATE=true` (le header prime sur l’env si les deux sont présents).
-
 Timeout Cloud Run : **900 s**. Prévoir un timeout Make au moins aussi long.
 
 ### Body `demand`
 
-Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (dont `plant.authorization`) — voir [`examples/demand.sample.json`](examples/demand.sample.json). Optionnels : `plant.owners` (→ `batimentProprietaire`, max 40 car.), `plant.batteryInverter` (si présent : **tous** ses attributs requis, y compris `e4Form` / `t1Form`), `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
+Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (dont `plant.authorization`) — voir [`examples/demand.sample.json`](examples/demand.sample.json). Optionnels : `stopBeforeValidate` (boolean, smoke UI : stop avant le clic Valider), `plant.owners` (→ `batimentProprietaire`, max 40 car.), `plant.batteryInverter` (si présent : **tous** ses attributs requis, y compris `e4Form` / `t1Form`), `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
 
 **Documents (étape Documents)** :
 - `authorization` → Documents administratifs (`DocumentsAdministratifs0`)
@@ -44,13 +42,14 @@ Puissances / effectifs onduleurs : `invertersPower`, `maxInvertingPower`, `inver
 ```json
 {
   "instruction": "demand",
+  "stopBeforeValidate": true,
   "spv": { "spvName": "…", "spvNumber": "12345678900015", "spvKbis": "https://…", "spvMandate": "https://…" },
   "plant": { "name": "…", "address": "12 rue de la Paix, 75002 Paris", "gps": "48.8566, 2.3522" }
 }
 ```
 
 - **Adresse** : `"rue, code postal commune"` — la commune du formulaire est recherchée **par le nom de commune seul** (sans le code postal). **Ne pas** remplir code postal ni code INSEE : la sélection de la commune les met à jour.
-- Smoke UI : header `x-stop-before-validate: true` (ou env `STOP_BEFORE_VALIDATE=true`) atteint le bouton **Valider** (Échéance) sans cliquer
+- Smoke UI : `"stopBeforeValidate": true` (ou env `STOP_BEFORE_VALIDATE=true` en CLI) atteint le bouton **Valider** (Échéance) sans cliquer
 - **GPS** : `"latitude, longitude"` (décimal)
 - **Coordonnées** : 4 points. Format Make : `lat` / `lon` avec `deg`, `min`, `sec`, `dir`. Le format plat `xx`, `yy`, `zz`, `direction`, `lonXx`… reste accepté.
 - **Documents** : un seul lien `http(s)` par champ (`spvKbis`, `spvMandate`, `offerDocument`, `electricScheme`, `situationMap`, `map`, manuels onduleurs, etc.). Plusieurs URLs collées → erreur de validation.
@@ -146,8 +145,8 @@ Dans Make, module HTTP :
 
 - **URL** : `https://enedis-bot-msfmfpghtq-od.a.run.app/` (ou `/run`)
 - **Méthode** : `POST`
-- **Headers** : `Content-Type: application/json` et `x-api-key` (secret `api-key`) ; optionnel `x-stop-before-validate: true`
-- **Body** : JSON `demand` (exemple ci-dessus)
+- **Headers** : `Content-Type: application/json` et `x-api-key` (secret `api-key`)
+- **Body** : JSON `demand` (exemple ci-dessus) ; smoke : `"stopBeforeValidate": true`
 - **Timeout** : au moins 900 s
 
 ## Dev local

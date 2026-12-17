@@ -27,15 +27,10 @@ export type DemandResult = {
   };
 };
 
-export type RunDemandOptions = {
-  stopBeforeValidate?: boolean;
-};
-
 export async function runDemand(
   body: DemandBody,
   config: AppConfig,
   credentials: { username: string; password: string },
-  opts: RunDemandOptions = {},
 ): Promise<DemandResult> {
   const address = parseAddress(body.plant.address);
   const gps = parseGps(body.plant.gps);
@@ -76,9 +71,7 @@ export async function runDemand(
     await fillLocalisation(page, body);
     await fillProduction(page, body, workspace);
     await fillConstruction(page, body, workspace);
-    const { finalUrl } = await fillDocumentsAndValidate(page, body, workspace, {
-      stopBeforeValidate: opts.stopBeforeValidate,
-    });
+    const { finalUrl } = await fillDocumentsAndValidate(page, body, workspace);
 
     await context.close();
 

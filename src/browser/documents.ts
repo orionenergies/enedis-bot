@@ -68,7 +68,6 @@ export async function fillDocumentsAndValidate(
   page: Page,
   body: DemandBody,
   workspace: TempWorkspace,
-  opts: { stopBeforeValidate?: boolean } = {},
 ): Promise<{ finalUrl: string }> {
   const { plant } = body;
 
@@ -114,8 +113,11 @@ export async function fillDocumentsAndValidate(
     .first();
   await validate.waitFor({ state: "visible", timeout: 30_000 });
 
-  // Header x-stop-before-validate ou env STOP_BEFORE_VALIDATE : atteint le bouton sans cliquer
-  if (opts.stopBeforeValidate) {
+  // body.stopBeforeValidate ou env STOP_BEFORE_VALIDATE : atteint le bouton sans cliquer
+  const stopBeforeValidate =
+    body.stopBeforeValidate === true ||
+    (process.env.STOP_BEFORE_VALIDATE ?? "").toLowerCase() === "true";
+  if (stopBeforeValidate) {
     console.error("[enedis] stop avant Valider (bouton visible, pas de clic)");
     return { finalUrl: page.url() };
   }
