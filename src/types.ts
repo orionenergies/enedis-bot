@@ -110,6 +110,12 @@ export const PlantSchema = z.object({
   authorization: urlString,
   /** Titre de propriété / autre → Autres documents (optionnel). */
   ownershipDocument: optionalUrl,
+  /** Propriétaire(s) du bâtiment → champ Coordonnées `batimentProprietaire` (optionnel). */
+  owners: z.preprocess((value) => {
+    if (value == null) return undefined;
+    if (typeof value === "string" && value.trim() === "") return undefined;
+    return value;
+  }, z.string().min(1).max(40).optional()),
 });
 
 export const DemandBodySchema = z

@@ -21,7 +21,7 @@ Timeout Cloud Run : **900 s**. Prévoir un timeout Make au moins aussi long.
 
 ### Body `demand`
 
-Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (dont `plant.authorization`) — voir [`examples/demand.sample.json`](examples/demand.sample.json). Optionnels : `plant.batteryInverter` (si présent : **tous** ses attributs requis, y compris `e4Form` / `t1Form`), `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
+Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (dont `plant.authorization`) — voir [`examples/demand.sample.json`](examples/demand.sample.json). Optionnels : `plant.owners` (→ `batimentProprietaire`, max 40 car.), `plant.batteryInverter` (si présent : **tous** ses attributs requis, y compris `e4Form` / `t1Form`), `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
 
 **Documents (étape Documents)** :
 - `authorization` → Documents administratifs (`DocumentsAdministratifs0`)

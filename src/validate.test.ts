@@ -135,6 +135,16 @@ describe("validateOrchestratorInput", () => {
     assert.equal(body.plant.invertersNumber, 3);
   });
 
+  it("accepte plant.owners optionnel (max 40)", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    plant.owners = "GAEC DE SAINTE BAUDIÈRE";
+    const body = validateOrchestratorInput({ ...sample, plant });
+    assert.equal(body.plant.owners, "GAEC DE SAINTE BAUDIÈRE");
+    plant.owners = "";
+    const body2 = validateOrchestratorInput({ ...sample, plant });
+    assert.equal(body2.plant.owners, undefined);
+  });
+
   it("exige plant.authorization", () => {
     const plant = { ...(sample.plant as Record<string, unknown>) };
     delete plant.authorization;

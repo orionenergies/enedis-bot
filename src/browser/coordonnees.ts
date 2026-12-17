@@ -42,6 +42,10 @@ export async function fillCoordonnees(
     await page.locator('label[for="batimentDejaConstruit1"]').click();
   }
 
+  if (plant.owners) {
+    await fillByTestId(page, "batimentProprietaire", plant.owners.slice(0, 40));
+  }
+
   // Rempli en tant que tiers : Oui
   await clickRadioById(page, "radioTiersMandate0");
   // Le tiers dispose d'un mandat
