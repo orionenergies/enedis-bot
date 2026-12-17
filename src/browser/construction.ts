@@ -112,9 +112,9 @@ export async function fillConstruction(
     await puissanceQ.fill(String(otherPlant.power));
   }
 
-  // Autres affaires / contrats
+  // Autres affaires / contrats — le brouillon a déjà 1 ligne → (n - 1) ajouts
   if (otherPlant?.names?.length) {
-    await clickAdd(page, "CoupleAffaireContrat-add", otherPlant.names.length);
+    await clickAdd(page, "CoupleAffaireContrat-add", Math.max(0, otherPlant.names.length - 1));
     for (let i = 0; i < otherPlant.names.length; i++) {
       await fillByTestId(page, `NumeroAffaire${i}`, otherPlant.names[i]);
     }

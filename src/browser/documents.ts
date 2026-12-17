@@ -37,26 +37,17 @@ async function checkEcheanceToggles(page: Page): Promise<void> {
   }
 }
 
-async function autresDocumentSlotExists(page: Page, index: number): Promise<boolean> {
-  const name = `AutresDocuments${index}`;
-  return (
-    (await page.locator(`input[name="${name}"]`).count()) > 0 ||
-    (await page.locator(`[data-testid="${name}"]`).count()) > 0
-  );
-}
-
-/** Crée autant de slots « Autres documents » que nécessaire (0…n-1). */
+/**
+ * Le brouillon a déjà 1 slot AutresDocuments0 → (n - 1) clics sur AutresDocuments-add.
+ */
 async function ensureAutresDocumentSlots(page: Page, count: number): Promise<void> {
-  if (count <= 0) return;
+  const extra = Math.max(0, count - 1);
+  if (extra <= 0) return;
   const add = page.getByTestId("AutresDocuments-add");
-  for (let i = 0; i < count; i++) {
-    if (await autresDocumentSlotExists(page, i)) continue;
-    await add.waitFor({ state: "visible", timeout: 30_000 });
+  await add.waitFor({ state: "visible", timeout: 30_000 });
+  for (let i = 0; i < extra; i++) {
     await add.click();
     await page.waitForTimeout(500);
-    if (!(await autresDocumentSlotExists(page, i))) {
-      throw new Error(`Slot AutresDocuments${i} introuvable après clic sur AutresDocuments-add`);
-    }
   }
 }
 

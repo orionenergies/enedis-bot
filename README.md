@@ -25,7 +25,9 @@ Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (
 
 **Documents (étape Documents)** :
 - `authorization` → Documents administratifs (`DocumentsAdministratifs0`)
-- `ownershipDocument`, `batteryInverter.t1Form`, `batteryInverter.e4Form` → Autres documents (`AutresDocuments0…`, slots créés au besoin)
+- `ownershipDocument`, `batteryInverter.t1Form`, `batteryInverter.e4Form` → Autres documents (`AutresDocuments0…`)
+
+Le brouillon Enedis contient déjà **1** ligne/slot pour Onduleurs (`UniteProd`), Autres installations (`CoupleAffaireContrat`) et Autres documents : nombre de clics « Ajouter » = **total − 1**.
 
 Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `voltage`, `xImpedance` et `rImpedance`. Ces trois dernières alimentent le formulaire ; il n’y a plus de valeur figée.
 
