@@ -22,6 +22,18 @@ async function clickAdd(page: Page, testId: string, times: number): Promise<void
   }
 }
 
+/** Nombre de blocs détail onduleur déjà présents dans le brouillon. */
+async function countOnduleurBlocks(page: Page): Promise<number> {
+  let n = 0;
+  while (
+    (await page.locator(`[data-testid="onduleurPuissance-${n}"], input[name="onduleurPuissance-${n}"]`).count()) >
+    0
+  ) {
+    n += 1;
+  }
+  return n;
+}
+
 async function fillInverterDetailBlock(
   page: Page,
   index: number,
@@ -120,16 +132,17 @@ export async function fillConstruction(
     }
   }
 
-  // Blocs détail onduleur (docs techniques)
+  // Blocs détail onduleur : 1 par entrée inverters (+ 1 si batteryInverter).
+  // Le brouillon dupliqué peut déjà en contenir plusieurs → n'ajouter que le delta.
+  const neededBlocks = n + (plant.batteryInverter ? 1 : 0);
+  const existingBlocks = await countOnduleurBlocks(page);
+  await clickAdd(page, "Onduleur-add", Math.max(0, neededBlocks - existingBlocks));
+
   for (let i = 0; i < n; i++) {
     await fillInverterDetailBlock(page, i, plant.inverters[i], workspace);
   }
-
-  // Onduleur batterie supplémentaire
   if (plant.batteryInverter) {
-    await clickAdd(page, "Onduleur-add", 1);
-    const bi = plant.batteryInverter;
-    await fillInverterDetailBlock(page, n, bi, workspace);
+    await fillInverterDetailBlock(page, n, plant.batteryInverter, workspace);
   }
 
   await goToBreadcrumb(page, "Documents");

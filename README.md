@@ -29,6 +29,8 @@ Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (
 
 Le brouillon Enedis contient déjà **1** ligne/slot pour Onduleurs (`UniteProd`), Autres installations (`CoupleAffaireContrat`) et Autres documents : nombre de clics « Ajouter » = **total − 1**.
 
+Blocs détail onduleur (`Onduleur-add`) : total attendu = `inverters.length` (+1 si `batteryInverter`) ; on n’ajoute que le **delta** par rapport aux blocs déjà présents dans le brouillon (un template réutilisé peut en avoir plusieurs).
+
 Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `voltage`, `xImpedance` et `rImpedance`. Ces trois dernières alimentent le formulaire ; il n’y a plus de valeur figée.
 
 Puissances / effectifs onduleurs : `invertersPower`, `maxInvertingPower`, `invertersNumber` (anciens noms `convertersPower` / `maxConvertingPower` / `convertersNumber` encore acceptés en entrée).
