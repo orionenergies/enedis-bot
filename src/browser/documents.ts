@@ -37,6 +37,42 @@ async function checkEcheanceToggles(page: Page): Promise<void> {
   }
 }
 
+async function autresDocumentSlotExists(page: Page, index: number): Promise<boolean> {
+  const name = `AutresDocuments${index}`;
+  return (
+    (await page.locator(`input[name="${name}"]`).count()) > 0 ||
+    (await page.locator(`[data-testid="${name}"]`).count()) > 0
+  );
+}
+
+/** Crée autant de slots « Autres documents » que nécessaire (0…n-1). */
+async function ensureAutresDocumentSlots(page: Page, count: number): Promise<void> {
+  if (count <= 0) return;
+  const add = page.getByTestId("AutresDocuments-add");
+  for (let i = 0; i < count; i++) {
+    if (await autresDocumentSlotExists(page, i)) continue;
+    await add.waitFor({ state: "visible", timeout: 30_000 });
+    await add.click();
+    await page.waitForTimeout(500);
+    if (!(await autresDocumentSlotExists(page, i))) {
+      throw new Error(`Slot AutresDocuments${i} introuvable après clic sur AutresDocuments-add`);
+    }
+  }
+}
+
+/**
+ * Pièces « Autres documents » : ownershipDocument, puis t1Form / e4Form si batterie.
+ * Ordre stable pour Make / relectures.
+ */
+function collectAutresDocumentUrls(body: DemandBody): string[] {
+  const { plant } = body;
+  const urls: string[] = [];
+  if (plant.ownershipDocument) urls.push(plant.ownershipDocument);
+  if (plant.batteryInverter?.t1Form) urls.push(plant.batteryInverter.t1Form);
+  if (plant.batteryInverter?.e4Form) urls.push(plant.batteryInverter.e4Form);
+  return urls;
+}
+
 export async function fillDocumentsAndValidate(
   page: Page,
   body: DemandBody,
@@ -46,8 +82,16 @@ export async function fillDocumentsAndValidate(
 
   await uploadByName(page, "PlanSituation", plant.situationMap, workspace);
   await uploadByName(page, "PlanMasse", plant.map, workspace);
-  if (plant.ownershipDocument) {
-    await uploadByName(page, "DocumentsAdministratifs0", plant.ownershipDocument, workspace);
+
+  // Autorisation d'urbanisme → Documents administratifs (remplace ownershipDocument)
+  await uploadByName(page, "DocumentsAdministratifs0", plant.authorization, workspace);
+
+  const autres = collectAutresDocumentUrls(body);
+  if (autres.length > 0) {
+    await ensureAutresDocumentSlots(page, autres.length);
+    for (let i = 0; i < autres.length; i++) {
+      await uploadByName(page, `AutresDocuments${i}`, autres[i], workspace);
+    }
   }
 
   // Toggles + Valider sont sur Échéance

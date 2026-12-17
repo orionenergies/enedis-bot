@@ -21,7 +21,11 @@ Timeout Cloud Run : **900 s**. Prévoir un timeout Make au moins aussi long.
 
 ### Body `demand`
 
-Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (voir [`examples/demand.sample.json`](examples/demand.sample.json)). Optionnels : `plant.batteryInverter`, `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
+Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (dont `plant.authorization`) — voir [`examples/demand.sample.json`](examples/demand.sample.json). Optionnels : `plant.batteryInverter` (si présent : **tous** ses attributs requis, y compris `e4Form` / `t1Form`), `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
+
+**Documents (étape Documents)** :
+- `authorization` → Documents administratifs (`DocumentsAdministratifs0`)
+- `ownershipDocument`, `batteryInverter.t1Form`, `batteryInverter.e4Form` → Autres documents (`AutresDocuments0…`, slots créés au besoin)
 
 Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `voltage`, `xImpedance` et `rImpedance`. Ces trois dernières alimentent le formulaire ; il n’y a plus de valeur figée.
 

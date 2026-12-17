@@ -55,7 +55,21 @@
     ],
     "situationMap": "https://example.com/plan-situation.pdf",
     "map": "https://example.com/plan-masse.pdf",
-    "ownershipDocument": "https://example.com/propriete.pdf"
+    "authorization": "https://example.com/autorisation-urbanisme.pdf",
+    "ownershipDocument": "https://example.com/propriete.pdf",
+    "batteryInverter": {
+      "model": "Sungrow SC125CX",
+      "maxPower": 125,
+      "number": 1,
+      "manual": "https://example.com/manuel-batterie.pdf",
+      "power": 125,
+      "current": 180.4,
+      "voltage": 400,
+      "xImpedance": 0.146,
+      "rImpedance": 0.00217,
+      "e4Form": "https://example.com/formulaire-e4.pdf",
+      "t1Form": "https://example.com/formulaire-t1.pdf"
+    }
   },
   "otherPlant": {
     "names": ["AFFAIRE-001", "AFFAIRE-002"],

@@ -134,4 +134,23 @@ describe("validateOrchestratorInput", () => {
     assert.equal(body.plant.maxInvertingPower, 222);
     assert.equal(body.plant.invertersNumber, 3);
   });
+
+  it("exige plant.authorization", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    delete plant.authorization;
+    assert.throws(() => validateOrchestratorInput({ ...sample, plant }), /authorization/i);
+  });
+
+  it("si batteryInverter est présent, e4Form et t1Form sont obligatoires", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    const bi = { ...(plant.batteryInverter as Record<string, unknown>) };
+    delete bi.e4Form;
+    plant.batteryInverter = bi;
+    assert.throws(() => validateOrchestratorInput({ ...sample, plant }), /e4Form|batteryInverter/i);
+
+    const plant2 = { ...(sample.plant as Record<string, unknown>) };
+    delete plant2.batteryInverter;
+    const body = validateOrchestratorInput({ ...sample, plant: plant2 });
+    assert.equal(body.plant.batteryInverter, undefined);
+  });
 });

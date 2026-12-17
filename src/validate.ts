@@ -160,11 +160,14 @@ function assertSingleDocumentLinks(body: DemandBody): void {
   assertOneLink("plant.electricScheme", body.plant.electricScheme);
   assertOneLink("plant.situationMap", body.plant.situationMap);
   assertOneLink("plant.map", body.plant.map);
+  assertOneLink("plant.authorization", body.plant.authorization);
   assertOneLink("plant.ownershipDocument", body.plant.ownershipDocument);
   body.plant.inverters.forEach((inv, i) => {
     assertOneLink(`plant.inverters[${i}].manual`, inv.manual);
   });
   if (body.plant.batteryInverter) {
     assertOneLink("plant.batteryInverter.manual", body.plant.batteryInverter.manual);
+    assertOneLink("plant.batteryInverter.e4Form", body.plant.batteryInverter.e4Form);
+    assertOneLink("plant.batteryInverter.t1Form", body.plant.batteryInverter.t1Form);
   }
 }
