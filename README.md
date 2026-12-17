@@ -79,6 +79,17 @@ Les valeurs ne sont **pas** dans le dépôt. Elles restent dans Secret Manager (
 | `ENEDIS_PASSWORD` | `enedis-password` | Mot de passe (`#Password`) |
 | `API_KEY` | `api-key` | Header `x-api-key` (secret partagé, jamais écrasé par ce script) |
 
+### Session cookie (Playwright `storageState`)
+
+Entre deux runs, le bot tente de réutiliser les cookies de connexion :
+
+1. Charge `ENEDIS_SESSION_PATH` s’il existe (défaut local : `.tmp/enedis-session.json`, prod : `/tmp/enedis-session.json`)
+2. Si la session est valide → skip du formulaire login
+3. Sinon → login avec `ENEDIS_USERNAME` / `ENEDIS_PASSWORD`
+4. Après une auth réussie, le fichier est **écrasé** avec le nouvel état
+
+Sur Cloud Run le disque est éphémère : la session aide surtout entre requêtes sur la même instance chaude, sauf si vous montez un volume persistant sur `ENEDIS_SESSION_PATH`.
+
 Ce sont les secrets déjà utilisés par le service historique `orion-bot-enedis` (`europe-west1`). Le déploiement les **référence** (`:latest`) sur le nouveau service ; il ne les recopie pas dans l'image ni dans git. `orion-bot-enedis` n'est pas modifié.
 
 Alternative locale, comme inpi-bot : fichier `credentials.enc` (AES-256-GCM) + `CREDENTIALS_KEY`. Les deux fichiers sont gitignorés.
@@ -157,7 +168,7 @@ npm run orchestrator < examples/demand.sample.json
 ## Parcours `demand`
 
 1. Suivi de dossier Enedis
-2. Bandeau cookies, puis login si le formulaire est affiché (`#user-mail` / `#user-password`, session active cochée). La modale « Fermer » est fermée si elle masque la liste
+2. Bandeau cookies / modale « Fermer », puis connexion : cookie `storageState` si valide, sinon identifiants (`#user-mail` / `#user-password`, session active cochée). Le fichier de session est ensuite écrasé
 3. Recherche `brouillon` → Dupliquer → Confirmer → Continuer ma demande
 4. Coordonnées → Localisation → Production → Consommation si batterie → Construction → Documents → Valider
 
@@ -173,7 +184,7 @@ src/
   auth.ts                   # header x-api-key
   credentials/              # AES-256-GCM (alternative locale)
   errors/                   # BotError + screenshot
-  browser/                  # étapes Playwright de demand
+  browser/                  # étapes Playwright de demand (login + session cookie)
 scripts/
   deploy-cloud-run.sh
   setup-cloudrun-static-egress.sh
