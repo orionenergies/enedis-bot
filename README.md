@@ -21,11 +21,23 @@ Timeout Cloud Run : **900 s**. Prévoir un timeout Make au moins aussi long.
 
 ### Body `demand`
 
-Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (voir [`examples/demand.sample.json`](examples/demand.sample.json)). Optionnels : `plant.batteryInverter`, `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
+Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (dont `plant.authorization`) — voir [`examples/demand.sample.json`](examples/demand.sample.json). Optionnels : `plant.owners` (→ `batimentProprietaire`, max 40 car.), `plant.batteryInverter` (si présent : **tous** ses attributs requis, y compris `e4Form` / `t1Form`), `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
+
+**Documents (étape Documents)** :
+- `authorization` → Documents administratifs (`DocumentsAdministratifs0`)
+- `ownershipDocument`, `batteryInverter.t1Form`, `batteryInverter.e4Form` → Autres documents (`AutresDocuments0…`)
+
+Le brouillon Enedis contient déjà **1** ligne/slot pour Onduleurs (`UniteProd`), Autres installations (`CoupleAffaireContrat`) et Autres documents : nombre de clics « Ajouter » = **total − 1**.
+
+Blocs détail onduleur (`Onduleur-add`) : total attendu = `inverters.length` (+1 si `batteryInverter`) ; on n’ajoute que le **delta** par rapport aux blocs déjà présents dans le brouillon (un template réutilisé peut en avoir plusieurs).
 
 Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `voltage`, `xImpedance` et `rImpedance`. Ces trois dernières alimentent le formulaire ; il n’y a plus de valeur figée.
 
+Puissances / effectifs onduleurs : `invertersPower`, `maxInvertingPower`, `invertersNumber` (anciens noms `convertersPower` / `maxConvertingPower` / `convertersNumber` encore acceptés en entrée).
+
 `otherPlants.names` : un **tableau de chaînes**, une entrée par champ `NumeroAffaire` de l’étape Construction. La zone de texte Production (`RefAutresDemandes`, 255 caractères) est la jointure de ce tableau par `, `. Une chaîne `"A,B,C"` est aussi acceptée et découpée sur les virgules. Le tableau est le format à utiliser dans Make : un nom qui contient une virgule resterait entier.
+
+`otherPlants.power` : puissance Q déclarée à l’étape Construction (radio « Oui » puis champ `input.puissance-q`).
 
 ```json
 {
@@ -35,9 +47,12 @@ Chaque onduleur (et `batteryInverter`) porte `power` (puissance nominale), `volt
 }
 ```
 
-- **Adresse** : `"rue, code postal commune"`
+- **Adresse** : `"rue, code postal commune"` — la commune du formulaire est recherchée **par le nom de commune seul** (sans le code postal). **Ne pas** remplir code postal ni code INSEE : la sélection de la commune les met à jour.
+- Smoke UI : `STOP_BEFORE_VALIDATE=true` atteint le bouton **Valider** (Échéance) sans cliquer
 - **GPS** : `"latitude, longitude"` (décimal)
 - **Coordonnées** : 4 points. Format Make : `lat` / `lon` avec `deg`, `min`, `sec`, `dir`. Le format plat `xx`, `yy`, `zz`, `direction`, `lonXx`… reste accepté.
+- **Documents** : un seul lien `http(s)` par champ (`spvKbis`, `spvMandate`, `offerDocument`, `electricScheme`, `situationMap`, `map`, manuels onduleurs, etc.). Plusieurs URLs collées → erreur de validation.
+- **Bridage** : si `powerLimitingDocument` est fourni, le bot coche « Oui, par bridage dynamique » puis upload l’attestation.
 - **SIREN** : les 9 premiers chiffres de `spv.spvNumber` et de `plant.companyNumber` doivent être identiques. Sinon la requête est refusée avant le navigateur. Une virgule finale sur le numéro est ignorée.
 
 Réponse succès :
@@ -63,6 +78,17 @@ Les valeurs ne sont **pas** dans le dépôt. Elles restent dans Secret Manager (
 | `ENEDIS_USERNAME` | `enedis-username` | Email de connexion (`#user-mail`, ancien `#UserName`) |
 | `ENEDIS_PASSWORD` | `enedis-password` | Mot de passe (`#Password`) |
 | `API_KEY` | `api-key` | Header `x-api-key` (secret partagé, jamais écrasé par ce script) |
+
+### Session cookie (Playwright `storageState`)
+
+Entre deux runs, le bot tente de réutiliser les cookies de connexion :
+
+1. Charge `ENEDIS_SESSION_PATH` s’il existe (défaut local : `.tmp/enedis-session.json`, prod : `/tmp/enedis-session.json`)
+2. Si la session est valide → skip du formulaire login
+3. Sinon → login avec `ENEDIS_USERNAME` / `ENEDIS_PASSWORD`
+4. Après une auth réussie, le fichier est **écrasé** avec le nouvel état
+
+Sur Cloud Run le disque est éphémère : la session aide surtout entre requêtes sur la même instance chaude, sauf si vous montez un volume persistant sur `ENEDIS_SESSION_PATH`.
 
 Ce sont les secrets déjà utilisés par le service historique `orion-bot-enedis` (`europe-west1`). Le déploiement les **référence** (`:latest`) sur le nouveau service ; il ne les recopie pas dans l'image ni dans git. `orion-bot-enedis` n'est pas modifié.
 
@@ -142,7 +168,7 @@ npm run orchestrator < examples/demand.sample.json
 ## Parcours `demand`
 
 1. Suivi de dossier Enedis
-2. Bandeau cookies, puis login si le formulaire est affiché (`#user-mail` / `#user-password`, session active cochée). La modale « Fermer » est fermée si elle masque la liste
+2. Bandeau cookies / modale « Fermer », puis connexion : cookie `storageState` si valide, sinon identifiants (`#user-mail` / `#user-password`, session active cochée). Le fichier de session est ensuite écrasé
 3. Recherche `brouillon` → Dupliquer → Confirmer → Continuer ma demande
 4. Coordonnées → Localisation → Production → Consommation si batterie → Construction → Documents → Valider
 
@@ -158,7 +184,7 @@ src/
   auth.ts                   # header x-api-key
   credentials/              # AES-256-GCM (alternative locale)
   errors/                   # BotError + screenshot
-  browser/                  # étapes Playwright de demand
+  browser/                  # étapes Playwright de demand (login + session cookie)
 scripts/
   deploy-cloud-run.sh
   setup-cloudrun-static-egress.sh

@@ -1,6 +1,14 @@
 import type { Locator, Page } from "playwright";
 import { downloadToTemp, type TempWorkspace } from "../files.js";
 
+/** Échappe un id pour un sélecteur CSS (sans dépendre de globalThis.CSS). */
+export function cssEscape(value: string): string {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return CSS.escape(value);
+  }
+  return value.replace(/([ !"#$%&'()*+,./:;<=>?@[\\\]^`{|}~])/g, "\\$1");
+}
+
 export async function waitReady(page: Page): Promise<void> {
   await page.waitForLoadState("domcontentloaded");
   await page.waitForTimeout(400);
@@ -12,7 +20,12 @@ export async function fillByTestId(
   value: string | number,
 ): Promise<void> {
   const locator = page.getByTestId(testId);
-  await locator.waitFor({ state: "visible", timeout: 30_000 });
+  // Certains champs existent dans le DOM hors onglet actif (hidden) :
+  // attendre attached puis rendre visible via navigation amont.
+  await locator.waitFor({ state: "attached", timeout: 30_000 });
+  if (!(await locator.isVisible())) {
+    await locator.waitFor({ state: "visible", timeout: 30_000 });
+  }
   await locator.fill(String(value));
 }
 
@@ -21,7 +34,7 @@ export async function fillById(
   id: string,
   value: string | number,
 ): Promise<void> {
-  const locator = page.locator(`#${CSS.escape(id)}`);
+  const locator = page.locator(`#${cssEscape(id)}`);
   await locator.waitFor({ state: "visible", timeout: 30_000 });
   await locator.fill(String(value));
 }
@@ -32,7 +45,7 @@ export async function clickRadioById(page: Page, id: string): Promise<void> {
     await label.first().click();
     return;
   }
-  await page.locator(`#${CSS.escape(id)}`).check({ force: true });
+  await page.locator(`#${cssEscape(id)}`).check({ force: true });
 }
 
 export async function checkByName(page: Page, name: string): Promise<void> {
@@ -40,15 +53,25 @@ export async function checkByName(page: Page, name: string): Promise<void> {
   await input.waitFor({ state: "attached", timeout: 30_000 });
   if (await input.isChecked()) return;
 
+  await input.scrollIntoViewIfNeeded().catch(() => undefined);
+
+  // Les switches Enedis sont souvent hors viewport / masqués : forcer via JS
+  await input.evaluate((el: HTMLInputElement) => {
+    el.checked = true;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  });
+  if (await input.isChecked().catch(() => false)) return;
+
   const id = await input.getAttribute("id");
   if (id) {
     const label = page.locator(`label[for="${id}"]`);
     if (await label.count()) {
-      await label.click();
-      return;
+      await label.click({ force: true }).catch(() => undefined);
     }
   }
-  await input.check({ force: true });
+  await input.check({ force: true }).catch(() => undefined);
 }
 
 export async function goToBreadcrumb(page: Page, stepTitle: string): Promise<void> {
@@ -108,11 +131,22 @@ export async function selectFirstComboboxOption(
   page: Page,
   searchInputLocator: Locator,
   query: string,
+  opts?: { clearFirst?: boolean; waitMs?: number },
 ): Promise<void> {
   await searchInputLocator.waitFor({ state: "visible", timeout: 30_000 });
   await searchInputLocator.click();
+  if (opts?.clearFirst) {
+    await searchInputLocator.fill("");
+    // clear v-select selected chip if present
+    const clearBtn = searchInputLocator.locator(
+      "xpath=ancestor::div[contains(@class,'v-select')][1]//button[contains(@class,'vs__clear')]",
+    );
+    if (await clearBtn.count()) {
+      await clearBtn.first().click({ force: true }).catch(() => undefined);
+    }
+  }
   await searchInputLocator.fill(query);
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(opts?.waitMs ?? 1000);
   const option = page.locator('[role="option"]').first();
   await option.waitFor({ state: "visible", timeout: 30_000 });
   await option.click();
@@ -123,7 +157,7 @@ export async function setVSelectDirection(
   inputId: string,
   direction: string,
 ): Promise<void> {
-  const input = page.locator(`#${CSS.escape(inputId)}`);
+  const input = page.locator(`#${cssEscape(inputId)}`);
   await input.waitFor({ state: "attached", timeout: 15_000 });
 
   const selected = input.locator(

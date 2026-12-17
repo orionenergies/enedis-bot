@@ -71,6 +71,16 @@ function normalizePayload(raw: Record<string, unknown>): Record<string, unknown>
     if (Array.isArray(plant.coordinates)) {
       plant.coordinates = plant.coordinates.map(normalizeCoordinate);
     }
+    // Anciens noms Make « convert* » → « invert* »
+    const renames: Array<[string, string]> = [
+      ["convertersPower", "invertersPower"],
+      ["maxConvertingPower", "maxInvertingPower"],
+      ["convertersNumber", "invertersNumber"],
+    ];
+    for (const [from, to] of renames) {
+      if (plant[to] == null && plant[from] != null) plant[to] = plant[from];
+      delete plant[from];
+    }
     next.plant = plant;
   }
   const source = next.otherPlants ?? next.otherPlant;
@@ -111,6 +121,7 @@ export function validateOrchestratorInput(input: unknown): DemandBody {
     throw new ValidationError(formatZod(parsed.error));
   }
   assertSameSiren(parsed.data.spv.spvNumber, parsed.data.plant.companyNumber);
+  assertSingleDocumentLinks(parsed.data);
   return parsed.data;
 }
 
@@ -122,5 +133,41 @@ function assertSameSiren(spvNumber: string, companyNumber: string): void {
     throw new ValidationError(
       `SIREN différent : spv.spvNumber commence par ${spvSiren}, plant.companyNumber par ${plantSiren}`,
     );
+  }
+}
+
+/** Compte les préfixes http(s):// — un champ document = un seul lien. */
+function countHttpUrls(value: string): number {
+  return (value.match(/https?:\/\//gi) ?? []).length;
+}
+
+function assertOneLink(field: string, value: string | undefined): void {
+  if (value == null || value.trim() === "") return;
+  const n = countHttpUrls(value);
+  if (n > 1) {
+    throw new ValidationError(
+      `Plusieurs liens dans ${field} (${n}) : un seul URL attendu par type de document`,
+    );
+  }
+}
+
+/** Chaque type de pièce jointe / manuel ne doit contenir qu'un seul URL. */
+function assertSingleDocumentLinks(body: DemandBody): void {
+  assertOneLink("spv.spvKbis", body.spv.spvKbis);
+  assertOneLink("spv.spvMandate", body.spv.spvMandate);
+  assertOneLink("plant.powerLimitingDocument", body.plant.powerLimitingDocument);
+  assertOneLink("plant.offerDocument", body.plant.offerDocument);
+  assertOneLink("plant.electricScheme", body.plant.electricScheme);
+  assertOneLink("plant.situationMap", body.plant.situationMap);
+  assertOneLink("plant.map", body.plant.map);
+  assertOneLink("plant.authorization", body.plant.authorization);
+  assertOneLink("plant.ownershipDocument", body.plant.ownershipDocument);
+  body.plant.inverters.forEach((inv, i) => {
+    assertOneLink(`plant.inverters[${i}].manual`, inv.manual);
+  });
+  if (body.plant.batteryInverter) {
+    assertOneLink("plant.batteryInverter.manual", body.plant.batteryInverter.manual);
+    assertOneLink("plant.batteryInverter.e4Form", body.plant.batteryInverter.e4Form);
+    assertOneLink("plant.batteryInverter.t1Form", body.plant.batteryInverter.t1Form);
   }
 }

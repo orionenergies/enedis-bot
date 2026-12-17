@@ -66,7 +66,11 @@ export const CoordinateSchema = z.object({
   lonDirection: nonEmptyString,
 });
 
-export const BatteryInverterSchema = InverterSchema;
+/** Onduleur batterie : tous les champs onduleur + formulaires E4 / T1. */
+export const BatteryInverterSchema = InverterSchema.extend({
+  e4Form: urlString,
+  t1Form: urlString,
+});
 
 export const OtherPlantSchema = z.object({
   names: z.array(nonEmptyString).min(1),
@@ -86,22 +90,32 @@ export const PlantSchema = z.object({
   address: nonEmptyString,
   gps: nonEmptyString,
   companyNumber: siretString,
-  convertersPower: z.number().int(),
-  maxConvertingPower: z.number().int(),
+  invertersPower: z.number().int(),
+  maxInvertingPower: z.number().int(),
   energy: z.number(),
   power: z.number(),
   powerLimitingDocument: optionalUrl,
   offerDocument: urlString,
-  convertersNumber: z.number().int(),
+  invertersNumber: z.number().int(),
   offerName: nonEmptyString,
   electricScheme: urlString,
   serviceDate: nonEmptyString,
   inverters: z.array(InverterSchema).min(1),
   coordinates: z.array(CoordinateSchema).length(4),
+  /** Optionnel ; s'il est présent, tous ses attributs (dont e4Form / t1Form) sont requis. */
   batteryInverter: BatteryInverterSchema.optional(),
   situationMap: urlString,
   map: urlString,
+  /** Autorisation d'urbanisme → Documents administratifs. */
+  authorization: urlString,
+  /** Titre de propriété / autre → Autres documents (optionnel). */
   ownershipDocument: optionalUrl,
+  /** Propriétaire(s) du bâtiment → champ Coordonnées `batimentProprietaire` (optionnel). */
+  owners: z.preprocess((value) => {
+    if (value == null) return undefined;
+    if (typeof value === "string" && value.trim() === "") return undefined;
+    return value;
+  }, z.string().min(1).max(40).optional()),
 });
 
 export const DemandBodySchema = z

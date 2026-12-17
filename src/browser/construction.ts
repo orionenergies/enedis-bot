@@ -22,6 +22,18 @@ async function clickAdd(page: Page, testId: string, times: number): Promise<void
   }
 }
 
+/** Nombre de blocs détail onduleur déjà présents dans le brouillon. */
+async function countOnduleurBlocks(page: Page): Promise<number> {
+  let n = 0;
+  while (
+    (await page.locator(`[data-testid="onduleurPuissance-${n}"], input[name="onduleurPuissance-${n}"]`).count()) >
+    0
+  ) {
+    n += 1;
+  }
+  return n;
+}
+
 async function fillInverterDetailBlock(
   page: Page,
   index: number,
@@ -102,24 +114,35 @@ export async function fillConstruction(
     );
   }
 
-  // Autres affaires / contrats
+  // Puissance Q (otherPlants.power) — Oui puis champ .puissance-q (id dynamique)
+  if (otherPlant) {
+    const puissanceQOui = page.locator('label[for="PuissanceQ0"]').first();
+    await puissanceQOui.waitFor({ state: "visible", timeout: 30_000 });
+    await puissanceQOui.click();
+    const puissanceQ = page.locator("input.puissance-q").first();
+    await puissanceQ.waitFor({ state: "visible", timeout: 15_000 });
+    await puissanceQ.fill(String(otherPlant.power));
+  }
+
+  // Autres affaires / contrats — le brouillon a déjà 1 ligne → (n - 1) ajouts
   if (otherPlant?.names?.length) {
-    await clickAdd(page, "CoupleAffaireContrat-add", otherPlant.names.length);
+    await clickAdd(page, "CoupleAffaireContrat-add", Math.max(0, otherPlant.names.length - 1));
     for (let i = 0; i < otherPlant.names.length; i++) {
       await fillByTestId(page, `NumeroAffaire${i}`, otherPlant.names[i]);
     }
   }
 
-  // Blocs détail onduleur (docs techniques)
+  // Blocs détail onduleur : 1 par entrée inverters (+ 1 si batteryInverter).
+  // Le brouillon dupliqué peut déjà en contenir plusieurs → n'ajouter que le delta.
+  const neededBlocks = n + (plant.batteryInverter ? 1 : 0);
+  const existingBlocks = await countOnduleurBlocks(page);
+  await clickAdd(page, "Onduleur-add", Math.max(0, neededBlocks - existingBlocks));
+
   for (let i = 0; i < n; i++) {
     await fillInverterDetailBlock(page, i, plant.inverters[i], workspace);
   }
-
-  // Onduleur batterie supplémentaire
   if (plant.batteryInverter) {
-    await clickAdd(page, "Onduleur-add", 1);
-    const bi = plant.batteryInverter;
-    await fillInverterDetailBlock(page, n, bi, workspace);
+    await fillInverterDetailBlock(page, n, plant.batteryInverter, workspace);
   }
 
   await goToBreadcrumb(page, "Documents");

@@ -110,4 +110,57 @@ describe("validateOrchestratorInput", () => {
     assert.equal(body.plant.coordinates[0].lonXx, 0);
     assert.equal(body.plant.coordinates[0].lonDirection, "E");
   });
+
+  it("refuse plusieurs liens dans un même type de document", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    plant.situationMap =
+      "https://example.com/a.pdf, https://example.com/b.pdf, https://example.com/c.pdf";
+    assert.throws(
+      () => validateOrchestratorInput({ ...sample, plant }),
+      /Plusieurs liens dans plant\.situationMap \(3\)/,
+    );
+  });
+
+  it("accepte les anciens noms convert* comme alias de invert*", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    delete plant.invertersPower;
+    delete plant.maxInvertingPower;
+    delete plant.invertersNumber;
+    plant.convertersPower = 111;
+    plant.maxConvertingPower = 222;
+    plant.convertersNumber = 3;
+    const body = validateOrchestratorInput({ ...sample, plant });
+    assert.equal(body.plant.invertersPower, 111);
+    assert.equal(body.plant.maxInvertingPower, 222);
+    assert.equal(body.plant.invertersNumber, 3);
+  });
+
+  it("accepte plant.owners optionnel (max 40)", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    plant.owners = "GAEC DE SAINTE BAUDIÈRE";
+    const body = validateOrchestratorInput({ ...sample, plant });
+    assert.equal(body.plant.owners, "GAEC DE SAINTE BAUDIÈRE");
+    plant.owners = "";
+    const body2 = validateOrchestratorInput({ ...sample, plant });
+    assert.equal(body2.plant.owners, undefined);
+  });
+
+  it("exige plant.authorization", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    delete plant.authorization;
+    assert.throws(() => validateOrchestratorInput({ ...sample, plant }), /authorization/i);
+  });
+
+  it("si batteryInverter est présent, e4Form et t1Form sont obligatoires", () => {
+    const plant = { ...(sample.plant as Record<string, unknown>) };
+    const bi = { ...(plant.batteryInverter as Record<string, unknown>) };
+    delete bi.e4Form;
+    plant.batteryInverter = bi;
+    assert.throws(() => validateOrchestratorInput({ ...sample, plant }), /e4Form|batteryInverter/i);
+
+    const plant2 = { ...(sample.plant as Record<string, unknown>) };
+    delete plant2.batteryInverter;
+    const body = validateOrchestratorInput({ ...sample, plant: plant2 });
+    assert.equal(body.plant.batteryInverter, undefined);
+  });
 });

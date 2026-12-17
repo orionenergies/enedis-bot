@@ -9,9 +9,11 @@ import { fillCoordonnees } from "./coordonnees.js";
 import { fillConstruction } from "./construction.js";
 import { fillDocumentsAndValidate } from "./documents.js";
 import { duplicateDraftAndOpen } from "./duplicate.js";
+import { goToBreadcrumb } from "./helpers.js";
 import { fillLocalisation } from "./localisation.js";
 import { loginIfNeeded } from "./login.js";
 import { fillProduction } from "./production.js";
+import { loadStorageStatePath } from "./session.js";
 
 export type DemandResult = {
   status: "ok";
@@ -42,18 +44,29 @@ export async function runDemand(
       headless: config.headless,
       args: ["--no-sandbox", "--disable-dev-shm-usage"],
     });
+    const storedSession = loadStorageStatePath(config.sessionPath);
+    if (storedSession) {
+      console.error(`[enedis] chargement session → ${storedSession}`);
+    }
     const context = await browser.newContext({
       locale: "fr-FR",
       viewport: { width: 1440, height: 900 },
       acceptDownloads: true,
+      ...(storedSession ? { storageState: storedSession } : {}),
     });
     page = await context.newPage();
     page.setDefaultTimeout(config.actionTimeoutMs);
     page.setDefaultNavigationTimeout(config.navigationTimeoutMs);
 
     await page.goto(config.suiviDossierUrl, { waitUntil: "domcontentloaded" });
-    await loginIfNeeded(page, credentials.username, credentials.password);
+    await loginIfNeeded(page, credentials.username, credentials.password, {
+      sessionPath: config.sessionPath,
+      usedStoredSession: Boolean(storedSession),
+    });
     await duplicateDraftAndOpen(page);
+    // Après « Continuer ma demande », l'UI peut ouvrir un autre onglet :
+    // forcer Coordonnées avant de saisir le SIRET bénéficiaire.
+    await goToBreadcrumb(page, "Coordonnées");
     await fillCoordonnees(page, body, workspace);
     await fillLocalisation(page, body);
     await fillProduction(page, body, workspace);

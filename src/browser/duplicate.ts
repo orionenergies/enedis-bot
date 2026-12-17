@@ -35,9 +35,13 @@ export async function duplicateDraftAndOpen(page: Page): Promise<void> {
   await duplicate.waitFor({ state: "visible", timeout: 15_000 });
   await duplicate.click();
 
-  const confirm = page.locator("button").filter({ hasText: /^Confirmer$/i }).first();
-  await confirm.waitFor({ state: "visible", timeout: 20_000 });
-  await confirm.click();
+  // Modal « Dupliquer la demande » : le libellé peut contenir des espaces / NBSP
+  const confirm = page
+    .getByRole("button", { name: /Confirmer/i })
+    .or(page.locator(".modal button, [role='dialog'] button, button").filter({ hasText: /Confirmer/i }))
+    .first();
+  await confirm.waitFor({ state: "visible", timeout: 30_000 });
+  await confirm.click({ force: true });
   await page.waitForTimeout(2500);
   await waitReady(page);
 

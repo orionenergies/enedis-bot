@@ -22,6 +22,8 @@ export type AppConfig = {
   navigationTimeoutMs: number;
   screenshotsDir: string;
   credentialsPath: string;
+  /** Fichier Playwright storageState (cookies) entre les runs. */
+  sessionPath: string;
 };
 
 export function credentialsPath(): string {
@@ -32,6 +34,17 @@ export function credentialsPath(): string {
     return "/tmp/credentials.enc";
   }
   return path.resolve(process.cwd(), "credentials.enc");
+}
+
+/** Chemin du storageState Playwright (cookies de session Enedis). */
+export function sessionPath(): string {
+  if (process.env.ENEDIS_SESSION_PATH) {
+    return path.resolve(process.env.ENEDIS_SESSION_PATH);
+  }
+  if (process.env.NODE_ENV === "production") {
+    return "/tmp/enedis-session.json";
+  }
+  return path.resolve(process.cwd(), ".tmp/enedis-session.json");
 }
 
 /** Si CREDENTIALS_ENC_B64 est fourni (style inpi-bot), écrit credentials.enc au démarrage. */
@@ -58,6 +71,7 @@ export function loadConfig(): AppConfig {
     navigationTimeoutMs: int(process.env.NAVIGATION_TIMEOUT_MS, 90_000),
     screenshotsDir: process.env.SCREENSHOT_DIR || "/tmp/screenshots",
     credentialsPath: credentialsPath(),
+    sessionPath: sessionPath(),
   };
 }
 

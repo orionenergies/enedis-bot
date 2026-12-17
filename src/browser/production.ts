@@ -24,13 +24,19 @@ export async function fillProduction(
     await page.locator('label[data-testid="BTInjection"]').click();
   }
 
-  await fillByTestId(page, "PmaxActuelleInj", plant.convertersPower);
-  await fillByTestId(page, "PraccordementInjection", plant.maxConvertingPower);
+  await fillByTestId(page, "PmaxActuelleInj", plant.invertersPower);
+  await fillByTestId(page, "PraccordementInjection", plant.maxInvertingPower);
   if (plant.powerLimitingDocument) {
+    // Sans « Oui, par bridage dynamique », le champ AttestationBridage n'existe pas.
+    const bridageOui = page.locator('label[for="IsBridagePointLivraison1"]').first();
+    if (await bridageOui.count()) {
+      await bridageOui.click();
+      await page.waitForTimeout(400);
+    }
     await uploadByName(page, "AttestationBridage", plant.powerLimitingDocument, workspace);
   }
   await fillByTestId(page, "ProductiviteAnnuelle", plant.energy);
-  await fillByTestId(page, "NbGroupesStockage", plant.convertersNumber);
+  await fillByTestId(page, "NbGroupesStockage", plant.invertersNumber);
   await fillByTestId(page, "PuissanceCrete", plant.power);
   await fillByTestId(page, "NumeroLaureatAos", plant.offerName);
   await uploadByName(
@@ -39,6 +45,14 @@ export async function fillProduction(
     plant.offerDocument,
     workspace,
   );
+
+  // Demande de raccordement indirect : Non (sauf indication contraire)
+  const indirectNon = page.locator('label[for="IsRaccIndirect1"], label[data-testid="IsRaccIndirect"]').filter({ hasText: /^Non$/i });
+  if (await page.locator('input[name="IsRaccIndirect"]').count()) {
+    const non = page.locator('label[for="IsRaccIndirect1"]').first();
+    if (await non.count()) await non.click();
+    else if (await indirectNon.count()) await indirectNon.first().click();
+  }
 
   if (otherPlant?.names?.length) {
     // Join des noms d'autres demandes

@@ -5,6 +5,8 @@ dist/
 .env.*
 !.env.example
 credentials.enc
+enedis-session.json
+**/enedis-session.json
 playwright-report/
 test-results/
 screenshots/
