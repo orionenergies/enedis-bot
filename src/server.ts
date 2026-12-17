@@ -3,6 +3,10 @@ import { apiKeyAuth } from "./auth.js";
 import { config, materializeCredentialsFromEnv } from "./config.js";
 import { errorResponsePayload, ValidationError } from "./errors/bot-error.js";
 import { runOrchestrator } from "./orchestrator.js";
+import {
+  resolveStopBeforeValidate,
+  STOP_BEFORE_VALIDATE_HEADER,
+} from "./stop-before-validate.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -23,7 +27,7 @@ app.get(["/", "/health", "/healthz"], (_req, res) => {
  * Make.com → Cloud Run.
  * POST / ou POST /run
  * Body : { instruction, ...arguments }
- * Header production : x-api-key
+ * Headers : x-api-key (prod) ; x-stop-before-validate=true (optionnel, smoke UI)
  */
 async function handleRun(req: express.Request, res: express.Response): Promise<void> {
   if (busy) {
@@ -36,7 +40,13 @@ async function handleRun(req: express.Request, res: express.Response): Promise<v
 
   busy = true;
   try {
-    const output = await runOrchestrator(req.body);
+    const stopBeforeValidate = resolveStopBeforeValidate(
+      req.header(STOP_BEFORE_VALIDATE_HEADER),
+    );
+    if (stopBeforeValidate) {
+      console.error("[server] x-stop-before-validate : stop avant Valider");
+    }
+    const output = await runOrchestrator(req.body, { stopBeforeValidate });
     res.status(200).json(output);
   } catch (err) {
     const status = err instanceof ValidationError ? 400 : 500;
