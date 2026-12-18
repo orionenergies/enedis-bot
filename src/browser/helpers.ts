@@ -1,6 +1,15 @@
 import type { Locator, Page } from "playwright";
 import { downloadToTemp, type TempWorkspace } from "../files.js";
 
+/** Log d'étape avec datetime Europe/Paris (Cloud Run / stderr). */
+export function logStep(message: string): void {
+  const when = new Date().toLocaleString("fr-FR", {
+    timeZone: "Europe/Paris",
+    hour12: false,
+  });
+  console.error(`[enedis ${when}] ${message}`);
+}
+
 /** Échappe un id pour un sélecteur CSS (sans dépendre de globalThis.CSS). */
 export function cssEscape(value: string): string {
   if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
@@ -75,6 +84,7 @@ export async function checkByName(page: Page, name: string): Promise<void> {
 }
 
 export async function goToBreadcrumb(page: Page, stepTitle: string): Promise<void> {
+  logStep(`onglet → ${stepTitle}`);
   const step = page
     .locator("span.pracma-breadcrumb-etape")
     .filter({ hasText: stepTitle })
@@ -121,6 +131,7 @@ export async function uploadByName(
   fileUrl: string,
   workspace: TempWorkspace,
 ): Promise<void> {
+  logStep(`upload ${name}`);
   const fileInput = await resolveFileInput(page, name);
   const localPath = await downloadToTemp(fileUrl, workspace, name);
   await fileInput.setInputFiles(localPath);

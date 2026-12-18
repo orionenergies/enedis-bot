@@ -173,6 +173,8 @@ npm run orchestrator < examples/demand.sample.json
 3. Recherche `brouillon` → Dupliquer → Confirmer → Continuer ma demande
 4. Coordonnées → Localisation → Production → Consommation si batterie → Construction → Documents → Valider
 
+Les logs stderr (Cloud Run) préfixent chaque étape sensible et chaque changement d’onglet par un datetime **Europe/Paris**, ex. `[enedis 18/12/2026 12:46:01] onglet → Production`.
+
 ## Structure
 
 ```

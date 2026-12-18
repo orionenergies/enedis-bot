@@ -1,12 +1,13 @@
 import type { Page } from "playwright";
 import { dismissInfoModalIfPresent } from "./login.js";
-import { waitReady } from "./helpers.js";
+import { logStep, waitReady } from "./helpers.js";
 
 /**
  * Recherche "brouillon", duplique la 1re ligne, ouvre « Continuer ma demande ».
  * Filtre client-side sur input[name=search-dossier] (pas de bouton Rechercher).
  */
 export async function duplicateDraftAndOpen(page: Page): Promise<void> {
+  logStep("recherche brouillon + duplication");
   await dismissInfoModalIfPresent(page);
 
   const search = page.locator('input[name="search-dossier"]');
@@ -41,6 +42,7 @@ export async function duplicateDraftAndOpen(page: Page): Promise<void> {
     .or(page.locator(".modal button, [role='dialog'] button, button").filter({ hasText: /Confirmer/i }))
     .first();
   await confirm.waitFor({ state: "visible", timeout: 30_000 });
+  logStep("confirmation duplication");
   await confirm.click({ force: true });
   await page.waitForTimeout(2500);
   await waitReady(page);
@@ -53,6 +55,7 @@ export async function duplicateDraftAndOpen(page: Page): Promise<void> {
     .filter({ hasText: /Continuer ma demande/i })
     .first();
   await continueLink.waitFor({ state: "visible", timeout: 90_000 });
+  logStep("continuer ma demande");
   await Promise.all([
     page.waitForNavigation({ waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => undefined),
     continueLink.click(),

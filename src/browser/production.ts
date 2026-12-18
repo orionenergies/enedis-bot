@@ -4,6 +4,7 @@ import type { TempWorkspace } from "../files.js";
 import {
   fillByTestId,
   goToBreadcrumb,
+  logStep,
   uploadByName,
   waitReady,
 } from "./helpers.js";
@@ -27,6 +28,7 @@ export async function fillProduction(
   await fillByTestId(page, "PmaxActuelleInj", plant.invertersPower);
   await fillByTestId(page, "PraccordementInjection", plant.maxInvertingPower);
   if (plant.powerLimitingDocument) {
+    logStep("bridage dynamique + attestation");
     // Sans « Oui, par bridage dynamique », le champ AttestationBridage n'existe pas.
     const bridageOui = page.locator('label[for="IsBridagePointLivraison1"]').first();
     if (await bridageOui.count()) {

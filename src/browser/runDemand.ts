@@ -9,7 +9,7 @@ import { fillCoordonnees } from "./coordonnees.js";
 import { fillConstruction } from "./construction.js";
 import { fillDocumentsAndValidate } from "./documents.js";
 import { duplicateDraftAndOpen } from "./duplicate.js";
-import { goToBreadcrumb } from "./helpers.js";
+import { goToBreadcrumb, logStep } from "./helpers.js";
 import { fillLocalisation } from "./localisation.js";
 import { loginIfNeeded } from "./login.js";
 import { fillProduction } from "./production.js";
@@ -46,7 +46,9 @@ export async function runDemand(
     });
     const storedSession = loadStorageStatePath(config.sessionPath);
     if (storedSession) {
-      console.error(`[enedis] chargement session → ${storedSession}`);
+      logStep(`chargement session → ${storedSession}`);
+    } else {
+      logStep("aucune session cookie en cache");
     }
     const context = await browser.newContext({
       locale: "fr-FR",
@@ -58,6 +60,7 @@ export async function runDemand(
     page.setDefaultTimeout(config.actionTimeoutMs);
     page.setDefaultNavigationTimeout(config.navigationTimeoutMs);
 
+    logStep(`ouverture ${config.suiviDossierUrl}`);
     await page.goto(config.suiviDossierUrl, { waitUntil: "domcontentloaded" });
     await loginIfNeeded(page, credentials.username, credentials.password, {
       sessionPath: config.sessionPath,
@@ -72,6 +75,7 @@ export async function runDemand(
     await fillProduction(page, body, workspace);
     await fillConstruction(page, body, workspace);
     const { finalUrl } = await fillDocumentsAndValidate(page, body, workspace);
+    logStep(`terminé → ${finalUrl}`);
 
     await context.close();
 
@@ -87,6 +91,7 @@ export async function runDemand(
       },
     };
   } catch (err) {
+    logStep(`échec : ${err instanceof Error ? err.message : String(err)} (url=${page?.url() ?? "?"})`);
     if (err instanceof BotError) throw err;
     const shot = await captureErrorScreenshot(page, body.plant.name || "demand");
     throw new BotError(err instanceof Error ? err.message : String(err), {

@@ -1,7 +1,7 @@
 import type { Page } from "playwright";
 import type { DemandBody } from "../types.js";
 import type { TempWorkspace } from "../files.js";
-import { checkByName, goToBreadcrumb, uploadByName, waitReady } from "./helpers.js";
+import { checkByName, goToBreadcrumb, logStep, uploadByName, waitReady } from "./helpers.js";
 
 /** Attestations finales + Valider : étape Échéance. */
 const ECHEANCE_TOGGLES = [
@@ -105,6 +105,7 @@ export async function fillDocumentsAndValidate(
 
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.waitForTimeout(400);
+  logStep("attestations Échéance");
   await checkEcheanceToggles(page);
 
   const validate = page
@@ -118,10 +119,11 @@ export async function fillDocumentsAndValidate(
     body.stopBeforeValidate === true ||
     (process.env.STOP_BEFORE_VALIDATE ?? "").toLowerCase() === "true";
   if (stopBeforeValidate) {
-    console.error("[enedis] stop avant Valider (bouton visible, pas de clic)");
+    logStep("stop avant Valider (bouton visible, pas de clic)");
     return { finalUrl: page.url() };
   }
 
+  logStep("clic Valider et accéder à la synthèse");
   await validate.click();
   await page.waitForLoadState("domcontentloaded").catch(() => undefined);
   await waitReady(page);

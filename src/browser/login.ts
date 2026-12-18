@@ -1,5 +1,5 @@
 import type { Page } from "playwright";
-import { waitReady } from "./helpers.js";
+import { logStep, waitReady } from "./helpers.js";
 import {
   isAuthenticated,
   isLoginFormVisible,
@@ -103,11 +103,12 @@ export async function loginIfNeeded(
 
   if (opts?.usedStoredSession && (await isAuthenticated(page))) {
     method = "cookie";
-    console.error("[enedis] session cookie valide — skip login identifiants");
+    logStep("session cookie valide — skip login identifiants");
   } else if (await isLoginFormVisible(page)) {
     if (opts?.usedStoredSession) {
-      console.error("[enedis] session cookie invalide — fallback identifiants");
+      logStep("session cookie invalide — fallback identifiants");
     }
+    logStep("login identifiants");
     await loginWithCredentials(page, username, password);
     method = "credentials";
     await waitReady(page);
@@ -127,7 +128,7 @@ export async function loginIfNeeded(
 
   if (opts?.sessionPath) {
     await saveSession(page.context(), opts.sessionPath);
-    console.error(`[enedis] session sauvegardée → ${opts.sessionPath} (${method})`);
+    logStep(`session sauvegardée → ${opts.sessionPath} (${method})`);
   }
 
   return method;

@@ -5,6 +5,7 @@ import {
   cssEscape,
   fillByTestId,
   goToBreadcrumb,
+  logStep,
   selectFirstComboboxOption,
   waitReady,
 } from "./helpers.js";
@@ -58,6 +59,7 @@ async function ensureChantierAddressEditable(page: Page): Promise<void> {
 }
 
 async function fillCommune(page: Page, city: string): Promise<void> {
+  logStep(`sélection commune « ${city} »`);
   const communeInput = page.locator("#localisationCommune");
   await communeInput.waitFor({ state: "visible", timeout: 30_000 });
 
