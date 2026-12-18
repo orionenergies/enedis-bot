@@ -59,8 +59,22 @@ Puissances / effectifs onduleurs : `invertersPower`, `maxInvertingPower`, `inver
 Réponse succès :
 
 ```json
-{ "status": "ok", "finalUrl": "https://…", "parsed": { "street": "…", "postalCode": "…", "city": "…", "latitude": 0, "longitude": 0 } }
+{
+  "status": "ok",
+  "finalUrl": "https://…",
+  "parsed": { "street": "…", "postalCode": "…", "city": "…", "latitude": 0, "longitude": 0 },
+  "validation": {
+    "submitted": false,
+    "ok": true,
+    "reachedSynthese": false,
+    "invalidSteps": [],
+    "steps": [{ "name": "Coordonnées", "ok": true }],
+    "messages": []
+  }
+}
 ```
+
+`validation` reprend le fil d’Ariane Enedis : une étape `invalid` (icône rouge) est listée dans `invalidSteps`. `submitted` est `false` si `stopBeforeValidate`. `reachedSynthese` est `true` après un clic Valider réussi.
 
 Erreur de validation (HTTP 400) ou d'exécution (HTTP 500) :
 

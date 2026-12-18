@@ -64,11 +64,73 @@ function collectAutresDocumentUrls(body: DemandBody): string[] {
   return urls;
 }
 
+export type EnedisValidation = {
+  submitted: boolean;
+  ok: boolean;
+  reachedSynthese: boolean;
+  invalidSteps: string[];
+  steps: Array<{ name: string; ok: boolean }>;
+  messages: string[];
+};
+
+export function summarizeEnedisValidation(opts: {
+  submitted: boolean;
+  steps: Array<{ name: string; ok: boolean }>;
+  messages: string[];
+  validateStillVisible: boolean;
+}): EnedisValidation {
+  const invalidSteps = opts.steps.filter((step) => !step.ok).map((step) => step.name);
+  const reachedSynthese = opts.submitted && !opts.validateStillVisible;
+  const ok =
+    invalidSteps.length === 0 &&
+    opts.messages.length === 0 &&
+    (!opts.submitted || reachedSynthese);
+  return {
+    submitted: opts.submitted,
+    ok,
+    reachedSynthese,
+    invalidSteps,
+    steps: opts.steps,
+    messages: opts.messages,
+  };
+}
+
+/** Lit le fil d'Ariane Enedis (`invalid` = étape incomplète) et les messages visibles. */
+export async function collectEnedisValidation(
+  page: Page,
+  submitted: boolean,
+): Promise<EnedisValidation> {
+  const snapshot = await page.evaluate(() => {
+    const steps = Array.from(document.querySelectorAll("span.pracma-breadcrumb-etape")).map((el) => ({
+      name: (el.textContent || "").replace(/\s+/g, " ").trim(),
+      ok: !el.classList.contains("invalid"),
+    }));
+    const messages = [
+      ...new Set(
+        Array.from(document.querySelectorAll(".text-danger, .invalid-feedback, .alert-danger"))
+          .filter((el) => {
+            if (el.classList.contains("hiddenValid")) return false;
+            const style = getComputedStyle(el);
+            const html = el as HTMLElement;
+            return style.display !== "none" && style.visibility !== "hidden" && html.offsetParent !== null;
+          })
+          .map((el) => (el.textContent || "").replace(/\s+/g, " ").trim())
+          .filter((text) => text.length > 0),
+      ),
+    ];
+    const validateStillVisible = Array.from(document.querySelectorAll("button")).some((btn) =>
+      /Valider et accéder à la synthèse/i.test(btn.textContent || ""),
+    );
+    return { steps, messages, validateStillVisible };
+  });
+  return summarizeEnedisValidation({ submitted, ...snapshot });
+}
+
 export async function fillDocumentsAndValidate(
   page: Page,
   body: DemandBody,
   workspace: TempWorkspace,
-): Promise<{ finalUrl: string }> {
+): Promise<{ finalUrl: string; validation: EnedisValidation }> {
   const { plant } = body;
 
   await uploadByName(page, "PlanSituation", plant.situationMap, workspace);
@@ -120,7 +182,11 @@ export async function fillDocumentsAndValidate(
     (process.env.STOP_BEFORE_VALIDATE ?? "").toLowerCase() === "true";
   if (stopBeforeValidate) {
     logStep("stop avant Valider (bouton visible, pas de clic)");
-    return { finalUrl: page.url() };
+    const validation = await collectEnedisValidation(page, false);
+    logStep(
+      `validation ok=${validation.ok} invalid=${validation.invalidSteps.join(",") || "aucune"}`,
+    );
+    return { finalUrl: page.url(), validation };
   }
 
   logStep("clic Valider et accéder à la synthèse");
@@ -128,5 +194,9 @@ export async function fillDocumentsAndValidate(
   await page.waitForLoadState("domcontentloaded").catch(() => undefined);
   await waitReady(page);
 
-  return { finalUrl: page.url() };
+  const validation = await collectEnedisValidation(page, true);
+  logStep(
+    `validation submitted ok=${validation.ok} synthese=${validation.reachedSynthese} invalid=${validation.invalidSteps.join(",") || "aucune"}`,
+  );
+  return { finalUrl: page.url(), validation };
 }
