@@ -7,6 +7,7 @@ import {
   fillById,
   fillByTestId,
   goToBreadcrumb,
+  logStep,
   setVSelectDirection,
   uploadByName,
   waitReady,
@@ -136,6 +137,7 @@ export async function fillConstruction(
   // Le brouillon dupliqué peut déjà en contenir plusieurs → n'ajouter que le delta.
   const neededBlocks = n + (plant.batteryInverter ? 1 : 0);
   const existingBlocks = await countOnduleurBlocks(page);
+  logStep(`onduleurs blocs ${existingBlocks} → ${neededBlocks}`);
   await clickAdd(page, "Onduleur-add", Math.max(0, neededBlocks - existingBlocks));
 
   for (let i = 0; i < n; i++) {

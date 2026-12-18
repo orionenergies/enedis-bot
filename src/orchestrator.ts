@@ -1,4 +1,5 @@
 import { config, getCredentials } from "./config.js";
+import { logStep } from "./browser/helpers.js";
 import { runDemand } from "./browser/runDemand.js";
 import { validateOrchestratorInput } from "./validate.js";
 
@@ -9,8 +10,8 @@ import { validateOrchestratorInput } from "./validate.js";
 export async function runOrchestrator(input: unknown) {
   const body = validateOrchestratorInput(input);
   const credentials = getCredentials();
-  console.error(
-    `[enedis] instruction=${body.instruction} spv=${body.spv.spvName} plant=${body.plant.name}` +
+  logStep(
+    `instruction=${body.instruction} spv=${body.spv.spvName} plant=${body.plant.name}` +
       (body.stopBeforeValidate ? " stopBeforeValidate=true" : ""),
   );
   return runDemand(body, config, credentials);

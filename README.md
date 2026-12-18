@@ -59,8 +59,22 @@ Puissances / effectifs onduleurs : `invertersPower`, `maxInvertingPower`, `inver
 Réponse succès :
 
 ```json
-{ "status": "ok", "finalUrl": "https://…", "parsed": { "street": "…", "postalCode": "…", "city": "…", "latitude": 0, "longitude": 0 } }
+{
+  "status": "ok",
+  "finalUrl": "https://…",
+  "parsed": { "street": "…", "postalCode": "…", "city": "…", "latitude": 0, "longitude": 0 },
+  "validation": {
+    "submitted": false,
+    "ok": true,
+    "reachedSynthese": false,
+    "invalidSteps": [],
+    "steps": [{ "name": "Coordonnées", "ok": true }],
+    "messages": []
+  }
+}
 ```
+
+`validation` reprend le fil d’Ariane Enedis : une étape `invalid` (icône rouge) est listée dans `invalidSteps`. `submitted` est `false` si `stopBeforeValidate`. `reachedSynthese` est `true` après un clic Valider réussi.
 
 Erreur de validation (HTTP 400) ou d'exécution (HTTP 500) :
 
@@ -172,6 +186,8 @@ npm run orchestrator < examples/demand.sample.json
 2. Bandeau cookies / modale « Fermer », puis connexion : cookie `storageState` si valide, sinon identifiants (`#user-mail` / `#user-password`, session active cochée). Le fichier de session est ensuite écrasé
 3. Recherche `brouillon` → Dupliquer → Confirmer → Continuer ma demande
 4. Coordonnées → Localisation → Production → Consommation si batterie → Construction → Documents → Valider
+
+Les logs stderr (Cloud Run) préfixent chaque étape sensible et chaque changement d’onglet par un datetime **Europe/Paris**, ex. `[enedis 18/12/2026 12:46:01] onglet → Production`.
 
 ## Structure
 
