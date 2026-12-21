@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  createdBrouillon,
+  draftFormUrl,
   draftIdFromHref,
   newestBrouillon,
   oldestBrouillon,
@@ -55,5 +57,20 @@ describe("choix du brouillon", () => {
     const only = [rows[1]];
     assert.equal(oldestBrouillon(only)?.id, "modele");
     assert.equal(newestBrouillon(only)?.id, "modele");
+  });
+
+  it("retient la copie dont l'id était absent avant la duplication", () => {
+    const after: DossierRow[] = [
+      { id: "nouvelle", date: "21/12/2026 21:48", name: "Brouillon AO Hybride (ne pas toucher)" },
+      ...rows,
+    ];
+    assert.equal(createdBrouillon(after, ["copie", "modele"])?.id, "nouvelle");
+  });
+
+  it("construit l'URL du formulaire à partir de l'id", () => {
+    assert.equal(
+      draftFormUrl("889d9be2-f912-4afc-958a-f56c4096f8a9"),
+      "https://www.raccordement-entreprise-enedis.fr/DemandeRaccordement/Raccordement?id=889d9be2-f912-4afc-958a-f56c4096f8a9",
+    );
   });
 });

@@ -38,6 +38,16 @@ export function newestBrouillon(rows: DossierRow[]): DossierRow | undefined {
   return rows.find((row) => isBrouillonName(row.name));
 }
 
+/** Copie apparue après la duplication : brouillon dont l'id n'était pas dans la liste. */
+export function createdBrouillon(rows: DossierRow[], beforeIds: string[]): DossierRow | undefined {
+  return rows.find((row) => isBrouillonName(row.name) && !beforeIds.includes(row.id));
+}
+
+/** URL directe du formulaire, identique au lien « Continuer ma demande ». */
+export function draftFormUrl(id: string, origin = "https://www.raccordement-entreprise-enedis.fr"): string {
+  return `${origin}/DemandeRaccordement/Raccordement?id=${encodeURIComponent(id)}`;
+}
+
 async function waitForDossierList(page: Page): Promise<void> {
   await page.locator("#liste-dossiers tbody tr").first().waitFor({ state: "visible", timeout: 90_000 });
   await page.waitForFunction(
@@ -113,7 +123,7 @@ function rowById(page: Page, id: string) {
 
 /**
  * Recherche "brouillon", duplique le plus vieux (dernier de la liste),
- * puis ouvre « Continuer ma demande » sur le plus récent (premier de la liste).
+ * puis ouvre la copie par URL à partir de son identifiant.
  */
 export async function duplicateDraftAndOpen(page: Page): Promise<void> {
   logStep("recherche brouillon + duplication");
@@ -155,48 +165,44 @@ export async function duplicateDraftAndOpen(page: Page): Promise<void> {
   await confirm.click({ force: true });
 
   // La liste repasse par « Chargement… ». La copie garde le nom brouillon du modèle.
+  // Pas de 2e recherche : on lit l'identifiant de la ligne brouillon apparue.
   await page.waitForFunction(
     (known: string[]) => {
       const text = document.querySelector("#liste-dossiers tbody")?.textContent || "";
       if (/Chargement des dossiers/i.test(text)) return false;
-      const ids = Array.from(document.querySelectorAll("#liste-dossiers tbody tr a"))
-        .map((a) => {
-          const href = a.getAttribute("href") || "";
-          try {
-            return new URL(href, location.origin).searchParams.get("id") || "";
-          } catch {
-            return "";
-          }
-        })
-        .filter(Boolean);
-      return ids.some((id) => !known.includes(id));
+      return Array.from(document.querySelectorAll("#liste-dossiers tbody tr")).some((tr) => {
+        const name = tr.querySelectorAll("td")[1]?.textContent || "";
+        if (!/brouillon/i.test(name)) return false;
+        const href = Array.from(tr.querySelectorAll("a"))
+          .map((a) => a.getAttribute("href") || "")
+          .find((value) => value.includes("id="));
+        if (!href) return false;
+        try {
+          const id = new URL(href, location.origin).searchParams.get("id") || "";
+          return id.length > 0 && !known.includes(id);
+        } catch {
+          return false;
+        }
+      });
     },
     beforeIds,
     { timeout: 90_000 },
   );
   await waitReady(page);
 
-  const afterRows = await searchBrouillons(page);
-  const created = newestBrouillon(afterRows);
-  if (!created || beforeIds.includes(created.id)) {
-    throw new Error("Duplication : le brouillon le plus récent n'est pas une nouvelle copie");
+  const created = createdBrouillon(await readDossierRows(page), beforeIds);
+  if (!created) {
+    throw new Error("Duplication : aucun nouveau brouillon dans la liste");
   }
-  logStep(`nouveau brouillon → ${created.id} (${created.date}, premier brouillon)`);
+  logStep(`nouveau brouillon → ${created.id} (${created.date})`);
 
-  const continueLink = rowById(page, created.id)
-    .locator(".row-actions__primary a.pracma-btn-primary, a.pracma-btn-primary")
-    .filter({ hasText: /Continuer ma demande/i })
-    .first();
-  await continueLink.waitFor({ state: "visible", timeout: 90_000 });
-  logStep("continuer ma demande");
-  await Promise.all([
-    page.waitForURL((url) => url.searchParams.get("id") === created.id, { timeout: 60_000 }),
-    continueLink.click(),
-  ]);
+  const formUrl = draftFormUrl(created.id, new URL(page.url()).origin);
+  logStep(`ouverture par url → ${created.id}`);
+  await page.goto(formUrl, { waitUntil: "domcontentloaded" });
   await waitReady(page);
 
   const opened = draftIdFromHref(page.url());
   if (opened !== created.id) {
-    throw new Error(`Continuer a ouvert ${opened ?? page.url()} au lieu du nouveau brouillon ${created.id}`);
+    throw new Error(`L'URL a ouvert ${opened ?? page.url()} au lieu du nouveau brouillon ${created.id}`);
   }
 }
