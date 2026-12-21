@@ -11,6 +11,10 @@ RUN npm run build && npm prune --omit=dev
 
 FROM mcr.microsoft.com/playwright:v1.66.0-jammy
 WORKDIR /app
+# Ghostscript : Enedis refuse les pièces > 7 Mo, certains PDF Make dépassent ce seuil.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ghostscript \
+  && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     PORT=8080 \
     HEADLESS=true \

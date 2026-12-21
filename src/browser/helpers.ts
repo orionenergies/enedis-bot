@@ -1,5 +1,10 @@
+import { readFile, stat } from "node:fs/promises";
+import { basename, extname } from "node:path";
 import type { Locator, Page } from "playwright";
-import { downloadToTemp, type TempWorkspace } from "../files.js";
+import { compressPdfUnderLimit, downloadToTemp, type TempWorkspace } from "../files.js";
+
+/** Enedis refuse tout fichier strictement au-dessus de 7 Mo. */
+export const ENEDIS_MAX_UPLOAD_BYTES = 7 * 1024 * 1024;
 
 /** Log d'étape avec datetime Europe/Paris (Cloud Run / stderr). */
 export function logStep(message: string): void {
@@ -122,8 +127,29 @@ async function resolveFileInput(page: Page, name: string): Promise<Locator> {
   throw new Error(`Input file introuvable pour name="${name}"`);
 }
 
+function uploadStem(localPath: string): string {
+  const base = basename(localPath);
+  const ext = extname(base);
+  return ext ? base.slice(0, -ext.length) : base;
+}
+
+async function readUploadRejection(page: Page): Promise<string | null> {
+  const text = await page.evaluate(() => {
+    const nodes = Array.from(
+      document.querySelectorAll(".swal2-popup, .modal.show, .toast, .alert, .alert-danger, [role='alert']"),
+    );
+    const joined = nodes.map((el) => (el.textContent || "").replace(/\s+/g, " ").trim()).join(" | ");
+    const body = (document.body?.innerText || "").replace(/\s+/g, " ");
+    const haystack = `${joined} ${body}`;
+    const match = haystack.match(/Le fichier [^.]{1,80} est trop volumineux\.[^.]*\./i);
+    return match ? match[0] : null;
+  });
+  return text;
+}
+
 /**
- * Télécharge l'URL puis attache le fichier via l'input[type=file] du champ name.
+ * Télécharge l'URL, attache le fichier, puis attend qu'Enedis confirme
+ * (champ readonly renseigné). Un refus (taille, format) lève une erreur.
  */
 export async function uploadByName(
   page: Page,
@@ -133,9 +159,93 @@ export async function uploadByName(
 ): Promise<void> {
   logStep(`upload ${name}`);
   const fileInput = await resolveFileInput(page, name);
-  const localPath = await downloadToTemp(fileUrl, workspace, name);
-  await fileInput.setInputFiles(localPath);
-  await page.waitForTimeout(800);
+  const downloaded = await downloadToTemp(fileUrl, workspace, name);
+  const rawSize = (await stat(downloaded)).size;
+  const localPath = await compressPdfUnderLimit(downloaded, ENEDIS_MAX_UPLOAD_BYTES);
+  if (localPath !== downloaded) {
+    const compressed = (await stat(localPath)).size;
+    logStep(`compression ${name} ${rawSize} → ${compressed} octets`);
+  }
+
+  const readonly = page.locator(`input[name="${name}"][readonly]`).first();
+  const stem = uploadStem(localPath);
+  const rejectionBefore = await readUploadRejection(page);
+
+  let dialogMessage = "";
+  const onDialog = async (dialog: { message: () => string; dismiss: () => Promise<void> }) => {
+    dialogMessage = dialog.message();
+    await dialog.dismiss().catch(() => undefined);
+  };
+  page.on("dialog", onDialog);
+
+  // Le champ readonly est d'abord rempli avec le nom local, avant la fin de HandleUpload.
+  // Attendre la réponse serveur, sinon un changement d'onglet annule l'envoi.
+  let uploadFileName: string | null = null;
+  let uploadFailed: string | null = null;
+  const onResponse = async (response: {
+    url: () => string;
+    request: () => { method: () => string };
+    ok: () => boolean;
+    status: () => number;
+    json: () => Promise<unknown>;
+  }) => {
+    if (!response.url().includes("/DemandeRaccordement/HandleUpload")) return;
+    if (response.request().method() !== "POST") return;
+    if (!response.ok()) {
+      uploadFailed = `HTTP ${response.status()}`;
+      return;
+    }
+    try {
+      const body = (await response.json()) as { FileName?: string };
+      if (body?.FileName) uploadFileName = body.FileName;
+      else uploadFailed = "réponse HandleUpload sans FileName";
+    } catch {
+      uploadFailed = "réponse HandleUpload illisible";
+    }
+  };
+  page.on("response", onResponse);
+
+  try {
+    const ext = (localPath !== downloaded ? ".pdf" : extname(downloaded).toLowerCase()) || ".pdf";
+    const mimeType =
+      ext === ".png" ? "image/png" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : "application/pdf";
+    await fileInput.setInputFiles({
+      name: `${name}${ext}`,
+      mimeType,
+      buffer: await readFile(localPath),
+    });
+    const deadline = Date.now() + 60_000;
+    while (Date.now() < deadline) {
+      const rejection = dialogMessage || (await readUploadRejection(page));
+      if (
+        rejection &&
+        rejection !== rejectionBefore &&
+        /trop volumineux|taille maximale|refusé/i.test(rejection)
+      ) {
+        throw new Error(`Upload ${name} refusé par Enedis : ${rejection}`);
+      }
+      if (uploadFailed) {
+        throw new Error(`Upload ${name} refusé par Enedis : ${uploadFailed}`);
+      }
+      if (uploadFileName) {
+        if (await readonly.count()) {
+          const value = await readonly.inputValue().catch(() => "");
+          if (value === uploadFileName || value === stem) {
+            logStep(`upload ${name} ok (${value || uploadFileName})`);
+            return;
+          }
+        } else {
+          logStep(`upload ${name} ok (${uploadFileName})`);
+          return;
+        }
+      }
+      await page.waitForTimeout(250);
+    }
+    throw new Error(`Upload ${name} non confirmé par Enedis (HandleUpload absent)`);
+  } finally {
+    page.off("dialog", onDialog);
+    page.off("response", onResponse);
+  }
 }
 
 export async function selectFirstComboboxOption(
