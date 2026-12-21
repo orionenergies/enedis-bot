@@ -27,7 +27,9 @@ Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (
 - `authorization` → Documents administratifs (`DocumentsAdministratifs0`)
 - `ownershipDocument`, `batteryInverter.t1Form`, `batteryInverter.e4Form` → Autres documents (`AutresDocuments0…`)
 
-Le brouillon Enedis contient déjà **1** ligne/slot pour Onduleurs (`UniteProd`), Autres installations (`CoupleAffaireContrat`) et Autres documents : nombre de clics « Ajouter » = **total − 1**.
+Le brouillon Enedis contient déjà **1** ligne/slot pour Onduleurs (`UniteProd`) et Autres documents : nombre de clics « Ajouter » = **total − 1**.
+
+Autres installations (`CoupleAffaireContrat` / `NumeroAffaire{i}`) : avant les ajouts, le bot lit le **dernier index** déjà présent (ex. `NumeroAffaire3` → 3). L’index max final doit être `otherPlants.names.length - 1` ; nombre de clics = `max(0, cible − dernierIndex)`.
 
 Blocs détail onduleur (`Onduleur-add`) : total attendu = `inverters.length` (+1 si `batteryInverter`) ; on n’ajoute que le **delta** par rapport aux blocs déjà présents dans le brouillon (un template réutilisé peut en avoir plusieurs).
 
