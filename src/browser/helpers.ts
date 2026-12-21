@@ -1,10 +1,6 @@
-import { readFile, stat } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import type { Locator, Page } from "playwright";
-import { compressPdfUnderLimit, downloadToTemp, type TempWorkspace } from "../files.js";
-
-/** Enedis refuse tout fichier strictement au-dessus de 7 Mo. */
-export const ENEDIS_MAX_UPLOAD_BYTES = 7 * 1024 * 1024;
+import { downloadToTemp, type TempWorkspace } from "../files.js";
 
 /** Log d'étape avec datetime Europe/Paris (Cloud Run / stderr). */
 export function logStep(message: string): void {
@@ -159,13 +155,7 @@ export async function uploadByName(
 ): Promise<void> {
   logStep(`upload ${name}`);
   const fileInput = await resolveFileInput(page, name);
-  const downloaded = await downloadToTemp(fileUrl, workspace, name);
-  const rawSize = (await stat(downloaded)).size;
-  const localPath = await compressPdfUnderLimit(downloaded, ENEDIS_MAX_UPLOAD_BYTES);
-  if (localPath !== downloaded) {
-    const compressed = (await stat(localPath)).size;
-    logStep(`compression ${name} ${rawSize} → ${compressed} octets`);
-  }
+  const localPath = await downloadToTemp(fileUrl, workspace, name);
 
   const readonly = page.locator(`input[name="${name}"][readonly]`).first();
   const stem = uploadStem(localPath);
@@ -206,14 +196,7 @@ export async function uploadByName(
   page.on("response", onResponse);
 
   try {
-    const ext = (localPath !== downloaded ? ".pdf" : extname(downloaded).toLowerCase()) || ".pdf";
-    const mimeType =
-      ext === ".png" ? "image/png" : ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : "application/pdf";
-    await fileInput.setInputFiles({
-      name: `${name}${ext}`,
-      mimeType,
-      buffer: await readFile(localPath),
-    });
+    await fileInput.setInputFiles(localPath);
     const deadline = Date.now() + 60_000;
     while (Date.now() < deadline) {
       const rejection = dialogMessage || (await readUploadRejection(page));

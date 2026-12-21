@@ -27,7 +27,7 @@ Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (
 - `authorization` → Documents administratifs (`DocumentsAdministratifs0`)
 - `ownershipDocument`, `batteryInverter.t1Form`, `batteryInverter.e4Form` → Autres documents (`AutresDocuments0…`)
 
-Enedis refuse tout fichier **> 7 Mo**. Le bot attend la confirmation d’upload (champ renseigné) et, pour un PDF trop lourd, le compresse avec Ghostscript avant l’envoi.
+Le bot attend la confirmation serveur de chaque upload (`HandleUpload`) avant de passer au champ suivant.
 
 Le brouillon Enedis contient déjà **1** ligne/slot pour Onduleurs (`UniteProd`) et Autres documents : nombre de clics « Ajouter » = **total − 1**.
 
