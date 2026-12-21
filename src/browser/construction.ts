@@ -23,6 +23,26 @@ async function clickAdd(page: Page, testId: string, times: number): Promise<void
   }
 }
 
+/** Dernier index `NumeroAffaire{i}` déjà présent (−1 si aucun). */
+export async function lastNumeroAffaireIndex(page: Page): Promise<number> {
+  let last = -1;
+  while (
+    (await page
+      .locator(
+        `#NumeroAffaire${last + 1}, [data-testid="NumeroAffaire${last + 1}"], input[name="NumeroAffaire${last + 1}"]`,
+      )
+      .count()) > 0
+  ) {
+    last += 1;
+  }
+  return last;
+}
+
+/** Clics « Ajouter » pour que l'index max final soit `namesLength - 1`. */
+export function affaireAddClicks(lastIndex: number, namesLength: number): number {
+  return Math.max(0, namesLength - 1 - lastIndex);
+}
+
 /** Nombre de blocs détail onduleur déjà présents dans le brouillon. */
 async function countOnduleurBlocks(page: Page): Promise<number> {
   let n = 0;
@@ -125,9 +145,13 @@ export async function fillConstruction(
     await puissanceQ.fill(String(otherPlant.power));
   }
 
-  // Autres affaires / contrats — le brouillon a déjà 1 ligne → (n - 1) ajouts
+  // Autres installations : n'ajouter que le delta jusqu'à l'index names.length - 1
   if (otherPlant?.names?.length) {
-    await clickAdd(page, "CoupleAffaireContrat-add", Math.max(0, otherPlant.names.length - 1));
+    const lastIndex = await lastNumeroAffaireIndex(page);
+    const targetIndex = otherPlant.names.length - 1;
+    const clicks = affaireAddClicks(lastIndex, otherPlant.names.length);
+    logStep(`autres installations index ${lastIndex} → ${targetIndex} (${clicks} ajout(s))`);
+    await clickAdd(page, "CoupleAffaireContrat-add", clicks);
     for (let i = 0; i < otherPlant.names.length; i++) {
       await fillByTestId(page, `NumeroAffaire${i}`, otherPlant.names[i]);
     }
