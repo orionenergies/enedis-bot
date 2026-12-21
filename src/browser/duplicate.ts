@@ -2,6 +2,12 @@ import type { Page } from "playwright";
 import { dismissInfoModalIfPresent } from "./login.js";
 import { logStep, waitReady } from "./helpers.js";
 
+export type DossierRow = {
+  id: string;
+  date: string;
+  name: string;
+};
+
 /** Extrait l'id dossier depuis un href Enedis `...?id=`. */
 export function draftIdFromHref(href: string | null | undefined): string | null {
   if (!href) return null;
@@ -11,6 +17,25 @@ export function draftIdFromHref(href: string | null | undefined): string | null 
   } catch {
     return null;
   }
+}
+
+/** True si le nom du projet est un brouillon (le filtre Enedis porte sur toutes les colonnes). */
+export function isBrouillonName(name: string): boolean {
+  return /brouillon/i.test(name);
+}
+
+/**
+ * Liste Enedis triée du plus récent au plus ancien.
+ * Le dernier brouillon est le plus vieux : c'est le modèle à dupliquer.
+ */
+export function oldestBrouillon(rows: DossierRow[]): DossierRow | undefined {
+  const matches = rows.filter((row) => isBrouillonName(row.name));
+  return matches.length > 0 ? matches[matches.length - 1] : undefined;
+}
+
+/** Le premier brouillon est le plus récent : c'est la copie à ouvrir. */
+export function newestBrouillon(rows: DossierRow[]): DossierRow | undefined {
+  return rows.find((row) => isBrouillonName(row.name));
 }
 
 async function waitForDossierList(page: Page): Promise<void> {
@@ -25,51 +50,96 @@ async function waitForDossierList(page: Page): Promise<void> {
   );
 }
 
-async function visibleDraftIds(page: Page): Promise<string[]> {
-  const hrefs = await page.locator("#liste-dossiers tbody tr a").evaluateAll((anchors) =>
-    anchors.map((a) => a.getAttribute("href") || ""),
+async function showAllRows(page: Page): Promise<void> {
+  const select = page.locator("select.pagination-select");
+  await select.waitFor({ state: "visible", timeout: 30_000 });
+  if ((await select.inputValue()) !== "100") {
+    await select.selectOption("100");
+    await waitForDossierList(page);
+  }
+}
+
+async function readDossierRows(page: Page): Promise<DossierRow[]> {
+  return page.locator("#liste-dossiers tbody tr").evaluateAll((trs) =>
+    trs.flatMap((tr) => {
+      const cells = Array.from(tr.querySelectorAll("td"));
+      const date = (cells[0]?.textContent || "").replace(/\s+/g, " ").trim();
+      const name = (cells[1]?.textContent || "").replace(/\s+/g, " ").trim();
+      const hrefs = Array.from(tr.querySelectorAll("a")).map((a) => a.getAttribute("href") || "");
+      const href = hrefs.find((value) => value.includes("id=")) || "";
+      let id = "";
+      try {
+        id = new URL(href, "https://www.raccordement-entreprise-enedis.fr").searchParams.get("id") || "";
+      } catch {
+        id = "";
+      }
+      return id ? [{ id, date, name }] : [];
+    }),
   );
-  return [...new Set(hrefs.map((href) => draftIdFromHref(href)).filter((id): id is string => Boolean(id)))];
+}
+
+async function searchBrouillons(page: Page): Promise<DossierRow[]> {
+  const search = page.locator('input[name="search-dossier"]');
+  await search.waitFor({ state: "visible", timeout: 90_000 });
+  await showAllRows(page);
+  await search.click();
+  await search.fill("");
+  await search.fill("brouillon");
+  // Le filtre client est différé : à 200 ms la liste complète est encore affichée.
+  await page.waitForFunction(
+    () => {
+      const text = document.querySelector("#liste-dossiers tbody")?.textContent || "";
+      if (/Chargement des dossiers/i.test(text)) return false;
+      const rows = Array.from(document.querySelectorAll("#liste-dossiers tbody tr"));
+      if (rows.length === 0) return false;
+      return rows.every((tr) => /brouillon/i.test(tr.querySelectorAll("td")[1]?.textContent || ""));
+    },
+    undefined,
+    { timeout: 90_000 },
+  );
+  await waitForDossierList(page);
+  const rows = await readDossierRows(page);
+  if (rows.length === 0 || rows.some((row) => !isBrouillonName(row.name))) {
+    throw new Error("Recherche brouillon : la liste filtrée n'est pas prête");
+  }
+  return rows;
+}
+
+function rowById(page: Page, id: string) {
+  return page.locator("#liste-dossiers tbody tr").filter({
+    has: page.locator(`a[href*="id=${id}"]`),
+  });
 }
 
 /**
- * Recherche "brouillon", duplique la 1re ligne, attend le **nouveau** dossier,
- * puis ouvre « Continuer ma demande » sur cette copie.
- * Sans cette attente, le lien Continuer de la ligne source reste cliquable
- * quelques centaines de ms et le run réécrit le brouillon précédent.
+ * Recherche "brouillon", duplique le plus vieux (dernier de la liste),
+ * puis ouvre « Continuer ma demande » sur le plus récent (premier de la liste).
  */
 export async function duplicateDraftAndOpen(page: Page): Promise<void> {
   logStep("recherche brouillon + duplication");
   await dismissInfoModalIfPresent(page);
-
-  const search = page.locator('input[name="search-dossier"]');
-  await search.waitFor({ state: "visible", timeout: 90_000 });
-  await waitForDossierList(page);
-  await search.click();
-  await search.fill("");
-  await search.fill("brouillon");
-  // Filtrage client-side : pas besoin d'Enter
-  await page.waitForTimeout(800);
   await waitForDossierList(page);
 
-  const beforeIds = await visibleDraftIds(page);
-  const firstRow = page.locator("#liste-dossiers tbody tr").first();
-  await firstRow.waitFor({ state: "visible", timeout: 60_000 });
-  const sourceHref = await firstRow.locator("a.pracma-btn-primary").first().getAttribute("href");
-  const sourceId = draftIdFromHref(sourceHref);
-  logStep(`duplication source → ${sourceId ?? "?"}`);
+  const beforeRows = await searchBrouillons(page);
+  const source = oldestBrouillon(beforeRows);
+  if (!source) {
+    throw new Error("Duplication : aucun brouillon dans la liste");
+  }
+  const beforeIds = beforeRows.map((row) => row.id);
+  logStep(`duplication source → ${source.id} (${source.date}, dernier brouillon)`);
 
-  const firstRowActions = firstRow.locator("button.row-actions__secondary").first();
-  await firstRowActions.waitFor({ state: "visible", timeout: 30_000 });
-  await firstRowActions.click();
+  const sourceRow = rowById(page, source.id);
+  await sourceRow.waitFor({ state: "visible", timeout: 60_000 });
+  await sourceRow.scrollIntoViewIfNeeded();
+  const sourceActions = sourceRow.locator("button.row-actions__secondary").first();
+  await sourceActions.waitFor({ state: "visible", timeout: 30_000 });
+  await sourceActions.click();
 
+  // Chaque ligne a son propre menu : ne cliquer que l'entrée visible.
   const duplicate = page
-    .getByRole("menuitem", { name: /Dupliquer la demande/i })
-    .or(
-      page
-        .locator('[role="menuitem"], a.dropdown-item')
-        .filter({ hasText: /Dupliquer la demande/i }),
-    )
+    .locator('[role="menuitem"], a.dropdown-item')
+    .filter({ hasText: /Dupliquer la demande/i })
+    .locator("visible=true")
     .first();
   await duplicate.waitFor({ state: "visible", timeout: 15_000 });
   await duplicate.click();
@@ -78,12 +148,13 @@ export async function duplicateDraftAndOpen(page: Page): Promise<void> {
   const confirm = page
     .getByRole("button", { name: /Confirmer/i })
     .or(page.locator(".modal button, [role='dialog'] button, button").filter({ hasText: /Confirmer/i }))
+    .locator("visible=true")
     .first();
   await confirm.waitFor({ state: "visible", timeout: 30_000 });
   logStep("confirmation duplication");
   await confirm.click({ force: true });
 
-  // La liste repasse par « Chargement… » ; le nouveau id n'apparaît qu'ensuite.
+  // La liste repasse par « Chargement… ». La copie garde le nom brouillon du modèle.
   await page.waitForFunction(
     (known: string[]) => {
       const text = document.querySelector("#liste-dossiers tbody")?.textContent || "";
@@ -105,30 +176,27 @@ export async function duplicateDraftAndOpen(page: Page): Promise<void> {
   );
   await waitReady(page);
 
-  const afterIds = await visibleDraftIds(page);
-  const newId = afterIds.find((id) => !beforeIds.includes(id));
-  if (!newId) {
-    throw new Error("Duplication : aucun nouveau brouillon dans la liste");
+  const afterRows = await searchBrouillons(page);
+  const created = newestBrouillon(afterRows);
+  if (!created || beforeIds.includes(created.id)) {
+    throw new Error("Duplication : le brouillon le plus récent n'est pas une nouvelle copie");
   }
-  logStep(`nouveau brouillon → ${newId}`);
+  logStep(`nouveau brouillon → ${created.id} (${created.date}, premier brouillon)`);
 
-  const newRow = page.locator("#liste-dossiers tbody tr").filter({
-    has: page.locator(`a[href*="id=${newId}"]`),
-  });
-  const continueLink = newRow
+  const continueLink = rowById(page, created.id)
     .locator(".row-actions__primary a.pracma-btn-primary, a.pracma-btn-primary")
     .filter({ hasText: /Continuer ma demande/i })
     .first();
   await continueLink.waitFor({ state: "visible", timeout: 90_000 });
   logStep("continuer ma demande");
   await Promise.all([
-    page.waitForURL((url) => url.searchParams.get("id") === newId, { timeout: 60_000 }),
+    page.waitForURL((url) => url.searchParams.get("id") === created.id, { timeout: 60_000 }),
     continueLink.click(),
   ]);
   await waitReady(page);
 
   const opened = draftIdFromHref(page.url());
-  if (opened !== newId) {
-    throw new Error(`Continuer a ouvert ${opened ?? page.url()} au lieu du nouveau brouillon ${newId}`);
+  if (opened !== created.id) {
+    throw new Error(`Continuer a ouvert ${opened ?? page.url()} au lieu du nouveau brouillon ${created.id}`);
   }
 }

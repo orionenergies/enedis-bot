@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { draftIdFromHref } from "./duplicate.js";
+import {
+  draftIdFromHref,
+  newestBrouillon,
+  oldestBrouillon,
+  type DossierRow,
+} from "./duplicate.js";
+
+const rows: DossierRow[] = [
+  { id: "copie", date: "21/12/2026 20:02", name: "Brouillon AO Hybride (ne pas toucher)" },
+  { id: "modele", date: "21/12/2026 18:33", name: "Brouillon AO Hybride (ne pas toucher)" },
+];
 
 describe("draftIdFromHref", () => {
   it("lit l'id d'un lien Continuer", () => {
@@ -20,5 +30,30 @@ describe("draftIdFromHref", () => {
     assert.equal(draftIdFromHref("#"), null);
     assert.equal(draftIdFromHref(""), null);
     assert.equal(draftIdFromHref(null), null);
+  });
+});
+
+describe("choix du brouillon", () => {
+  it("duplique le dernier de la liste, le plus vieux", () => {
+    assert.equal(oldestBrouillon(rows)?.id, "modele");
+  });
+
+  it("ouvre le premier de la liste, le plus récent", () => {
+    assert.equal(newestBrouillon(rows)?.id, "copie");
+  });
+
+  it("ignore une ligne dont le nom n'est plus un brouillon", () => {
+    const mixed: DossierRow[] = [
+      { id: "rempli", date: "21/12/2026 20:04", name: "IMPASSE DE LA RIVIÈRE-C" },
+      ...rows,
+    ];
+    assert.equal(oldestBrouillon(mixed)?.id, "modele");
+    assert.equal(newestBrouillon(mixed)?.id, "copie");
+  });
+
+  it("avec un seul brouillon, source et copie désignent la même ligne avant duplication", () => {
+    const only = [rows[1]];
+    assert.equal(oldestBrouillon(only)?.id, "modele");
+    assert.equal(newestBrouillon(only)?.id, "modele");
   });
 });
