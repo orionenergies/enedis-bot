@@ -4,7 +4,6 @@ import {
   createdBrouillon,
   draftFormUrl,
   draftIdFromHref,
-  newestBrouillon,
   oldestBrouillon,
   type DossierRow,
 } from "./duplicate.js";
@@ -40,23 +39,17 @@ describe("choix du brouillon", () => {
     assert.equal(oldestBrouillon(rows)?.id, "modele");
   });
 
-  it("ouvre le premier de la liste, le plus récent", () => {
-    assert.equal(newestBrouillon(rows)?.id, "copie");
-  });
-
   it("ignore une ligne dont le nom n'est plus un brouillon", () => {
     const mixed: DossierRow[] = [
       { id: "rempli", date: "21/12/2026 20:04", name: "IMPASSE DE LA RIVIÈRE-C" },
       ...rows,
     ];
     assert.equal(oldestBrouillon(mixed)?.id, "modele");
-    assert.equal(newestBrouillon(mixed)?.id, "copie");
   });
 
-  it("avec un seul brouillon, source et copie désignent la même ligne avant duplication", () => {
+  it("avec un seul brouillon, la source est cette ligne", () => {
     const only = [rows[1]];
     assert.equal(oldestBrouillon(only)?.id, "modele");
-    assert.equal(newestBrouillon(only)?.id, "modele");
   });
 
   it("retient la copie dont l'id était absent avant la duplication", () => {

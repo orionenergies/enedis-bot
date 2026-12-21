@@ -69,8 +69,7 @@ export async function runDemand(
     });
     await duplicateDraftAndOpen(page);
     logStep(`brouillon ouvert → ${page.url()}`);
-    // Après « Continuer ma demande », l'UI peut ouvrir un autre onglet :
-    // forcer Coordonnées avant de saisir le SIRET bénéficiaire.
+    // Après l'ouverture du brouillon, forcer Coordonnées avant de saisir le SIRET bénéficiaire.
     await goToBreadcrumb(page, "Coordonnées");
     await fillCoordonnees(page, body, workspace);
     await fillLocalisation(page, body);

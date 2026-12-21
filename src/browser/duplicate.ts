@@ -33,11 +33,6 @@ export function oldestBrouillon(rows: DossierRow[]): DossierRow | undefined {
   return matches.length > 0 ? matches[matches.length - 1] : undefined;
 }
 
-/** Le premier brouillon est le plus récent : c'est la copie à ouvrir. */
-export function newestBrouillon(rows: DossierRow[]): DossierRow | undefined {
-  return rows.find((row) => isBrouillonName(row.name));
-}
-
 /** Copie apparue après la duplication : brouillon dont l'id n'était pas dans la liste. */
 export function createdBrouillon(rows: DossierRow[], beforeIds: string[]): DossierRow | undefined {
   return rows.find((row) => isBrouillonName(row.name) && !beforeIds.includes(row.id));
