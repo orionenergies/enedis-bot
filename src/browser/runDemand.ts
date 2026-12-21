@@ -68,8 +68,8 @@ export async function runDemand(
       usedStoredSession: Boolean(storedSession),
     });
     await duplicateDraftAndOpen(page);
-    // Après « Continuer ma demande », l'UI peut ouvrir un autre onglet :
-    // forcer Coordonnées avant de saisir le SIRET bénéficiaire.
+    logStep(`brouillon ouvert → ${page.url()}`);
+    // Après l'ouverture du brouillon, forcer Coordonnées avant de saisir le SIRET bénéficiaire.
     await goToBreadcrumb(page, "Coordonnées");
     await fillCoordonnees(page, body, workspace);
     await fillLocalisation(page, body);

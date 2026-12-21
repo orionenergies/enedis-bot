@@ -27,6 +27,8 @@ Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (
 - `authorization` → Documents administratifs (`DocumentsAdministratifs0`)
 - `ownershipDocument`, `batteryInverter.t1Form`, `batteryInverter.e4Form` → Autres documents (`AutresDocuments0…`)
 
+Le bot attend la confirmation serveur de chaque upload (`HandleUpload`) avant de passer au champ suivant.
+
 Le brouillon Enedis contient déjà **1** ligne/slot pour Onduleurs (`UniteProd`) et Autres documents : nombre de clics « Ajouter » = **total − 1**.
 
 Autres installations (`CoupleAffaireContrat` / `NumeroAffaire{i}`) : avant les ajouts, le bot lit le **dernier index** déjà présent (ex. `NumeroAffaire3` → 3). L’index max final doit être `otherPlants.names.length - 1` ; nombre de clics = `max(0, cible − dernierIndex)`.
@@ -186,7 +188,7 @@ npm run orchestrator < examples/demand.sample.json
 
 1. Suivi de dossier Enedis
 2. Bandeau cookies / modale « Fermer », puis connexion : cookie `storageState` si valide, sinon identifiants (`#user-mail` / `#user-password`, session active cochée). Le fichier de session est ensuite écrasé
-3. Recherche `brouillon` → Dupliquer → Confirmer → Continuer ma demande
+3. Recherche `brouillon` (filtre différé : le bot attend que chaque ligne affichée soit un brouillon) → Dupliquer le **dernier** brouillon de la liste, le plus vieux → Confirmer → ouvrir la copie par URL `DemandeRaccordement/Raccordement?id=…`, avec l’identifiant de la ligne brouillon apparue. Pas de seconde recherche. La liste est affichée à 100 lignes par page pour que le plus vieux brouillon reste visible.
 4. Coordonnées → Localisation → Production → Consommation si batterie → Construction → Documents → Valider
 
 Les logs stderr (Cloud Run) préfixent chaque étape sensible et chaque changement d’onglet par un datetime **Europe/Paris**, ex. `[enedis 18/12/2026 12:46:01] onglet → Production`.
