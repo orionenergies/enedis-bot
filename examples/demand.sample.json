@@ -19,7 +19,8 @@
     "powerLimitingDocument": "https://example.com/bridage.pdf",
     "offerDocument": "https://example.com/aos.pdf",
     "invertersNumber": 2,
-    "offerName": "AOS-2024-001",
+    "offerReference": "AOS-2024-001",
+    "powerComment": "Commentaire de production exemple",
     "electricScheme": "https://example.com/schema.pdf",
     "serviceDate": "2026-06-01",
     "inverters": [

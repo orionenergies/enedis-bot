@@ -40,7 +40,7 @@ export async function fillProduction(
   await fillByTestId(page, "ProductiviteAnnuelle", plant.energy);
   await fillByTestId(page, "NbGroupesStockage", plant.invertersNumber);
   await fillByTestId(page, "PuissanceCrete", plant.power);
-  await fillByTestId(page, "NumeroLaureatAos", plant.offerName);
+  await fillByTestId(page, "NumeroLaureatAos", plant.offerReference);
   await uploadByName(
     page,
     "CourrierDesignationLaureatAos",
@@ -62,6 +62,14 @@ export async function fillProduction(
     const ref = page.locator('textarea[name="RefAutresDemandes"]');
     await ref.waitFor({ state: "visible", timeout: 20_000 });
     await ref.fill(joined);
+  }
+
+  if (plant.powerComment) {
+    logStep("commentaire production");
+    const comment = page.locator("#InformationsComplementairesProd");
+    await comment.scrollIntoViewIfNeeded();
+    await comment.waitFor({ state: "visible", timeout: 20_000 });
+    await comment.fill(plant.powerComment);
   }
 
   if (plant.batteryInverter) {

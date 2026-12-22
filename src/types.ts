@@ -97,7 +97,8 @@ export const PlantSchema = z.object({
   powerLimitingDocument: optionalUrl,
   offerDocument: urlString,
   invertersNumber: z.number().int(),
-  offerName: nonEmptyString,
+  /** Référence de l'offre → NumeroLaureatAos. */
+  offerReference: nonEmptyString,
   electricScheme: urlString,
   serviceDate: nonEmptyString,
   inverters: z.array(InverterSchema).min(1),
@@ -116,6 +117,12 @@ export const PlantSchema = z.object({
     if (typeof value === "string" && value.trim() === "") return undefined;
     return value;
   }, z.string().min(1).max(40).optional()),
+  /** Commentaire Production → `InformationsComplementairesProd` (optionnel, 3 à 1000 car.). */
+  powerComment: z.preprocess((value) => {
+    if (value == null) return undefined;
+    if (typeof value === "string" && value.trim() === "") return undefined;
+    return typeof value === "string" ? value.trim() : value;
+  }, z.string().min(3).max(1000).optional()),
 });
 
 export const DemandBodySchema = z
