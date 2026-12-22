@@ -21,7 +21,9 @@ Timeout Cloud Run : **900 s**. Prévoir un timeout Make au moins aussi long.
 
 ### Body `demand`
 
-Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (dont `plant.authorization`) — voir [`examples/demand.sample.json`](examples/demand.sample.json). Optionnels : `stopBeforeValidate` (boolean, smoke UI : stop avant le clic Valider), `plant.owners` (→ `batimentProprietaire`, max 40 car.), `plant.batteryInverter` (si présent : **tous** ses attributs requis, y compris `e4Form` / `t1Form`), `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
+Une requête = un dossier. Champs obligatoires : `instruction`, `spv`, `plant` (dont `plant.authorization`) — voir [`examples/demand.sample.json`](examples/demand.sample.json). Optionnels : `stopBeforeValidate` (boolean, smoke UI : stop avant le clic Valider), `plant.owners` (→ `batimentProprietaire`, max 40 car.), `plant.powerComment` (→ `InformationsComplementairesProd`, 3 à 1000 car.), `plant.batteryInverter` (si présent : **tous** ses attributs requis, y compris `e4Form` / `t1Form`), `plant.powerLimitingDocument`, `plant.ownershipDocument`, `otherPlants` (alias `otherPlant`).
+
+`plant.offerReference` alimente `NumeroLaureatAos`. Les anciens noms `offerNumber` et `offerName` restent acceptés.
 
 **Documents (étape Documents)** :
 - `authorization` → Documents administratifs (`DocumentsAdministratifs0`)

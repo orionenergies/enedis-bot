@@ -76,6 +76,8 @@ function normalizePayload(raw: Record<string, unknown>): Record<string, unknown>
       ["convertersPower", "invertersPower"],
       ["maxConvertingPower", "maxInvertingPower"],
       ["convertersNumber", "invertersNumber"],
+      ["offerNumber", "offerReference"],
+      ["offerName", "offerReference"],
     ];
     for (const [from, to] of renames) {
       if (plant[to] == null && plant[from] != null) plant[to] = plant[from];
