@@ -26,6 +26,8 @@ export type DemandResult = {
     longitude: number;
   };
   validation: EnedisValidation;
+  /** Lien PDF de la demande, présent après Valider et avant transmission. */
+  demandePdfUrl: string | null;
 };
 
 export async function runDemand(
@@ -75,7 +77,7 @@ export async function runDemand(
     await fillLocalisation(page, body);
     await fillProduction(page, body, workspace);
     await fillConstruction(page, body, workspace);
-    const { finalUrl, validation } = await fillDocumentsAndValidate(page, body, workspace);
+    const { finalUrl, validation, demandePdfUrl } = await fillDocumentsAndValidate(page, body, workspace);
     logStep(`terminé → ${finalUrl}`);
 
     await context.close();
@@ -91,6 +93,7 @@ export async function runDemand(
         longitude: gps.longitude,
       },
       validation,
+      demandePdfUrl,
     };
   } catch (err) {
     logStep(`échec : ${err instanceof Error ? err.message : String(err)} (url=${page?.url() ?? "?"})`);

@@ -73,14 +73,20 @@ export type EnedisValidation = {
   messages: string[];
 };
 
+/** Transforme le href relatif du PDF de demande en URL absolue. */
+export function absoluteDemandePdfUrl(href: string, baseUrl: string): string {
+  return new URL(href, baseUrl).href;
+}
+
 export function summarizeEnedisValidation(opts: {
   submitted: boolean;
   steps: Array<{ name: string; ok: boolean }>;
   messages: string[];
   validateStillVisible: boolean;
+  reachedSynthese?: boolean;
 }): EnedisValidation {
   const invalidSteps = opts.steps.filter((step) => !step.ok).map((step) => step.name);
-  const reachedSynthese = opts.submitted && !opts.validateStillVisible;
+  const reachedSynthese = opts.reachedSynthese ?? (opts.submitted && !opts.validateStillVisible);
   const ok =
     invalidSteps.length === 0 &&
     opts.messages.length === 0 &&
@@ -123,14 +129,14 @@ export async function collectEnedisValidation(
     );
     return { steps, messages, validateStillVisible };
   });
-  return summarizeEnedisValidation({ submitted, ...snapshot });
+  return summarizeEnedisValidation({ submitted, ...snapshot, reachedSynthese: false });
 }
 
 export async function fillDocumentsAndValidate(
   page: Page,
   body: DemandBody,
   workspace: TempWorkspace,
-): Promise<{ finalUrl: string; validation: EnedisValidation }> {
+): Promise<{ finalUrl: string; validation: EnedisValidation; demandePdfUrl: string | null }> {
   const { plant } = body;
 
   await uploadByName(page, "PlanSituation", plant.situationMap, workspace);
@@ -186,17 +192,71 @@ export async function fillDocumentsAndValidate(
     logStep(
       `validation ok=${validation.ok} invalid=${validation.invalidSteps.join(",") || "aucune"}`,
     );
-    return { finalUrl: page.url(), validation };
+    return { finalUrl: page.url(), validation, demandePdfUrl: null };
   }
 
   logStep("clic Valider et accéder à la synthèse");
   await validate.click();
   await page.waitForLoadState("domcontentloaded").catch(() => undefined);
+
+  const pdfLink = page.locator('a[href*="GetDemandePdfFile"]').first();
+  const pdfVisible = await pdfLink
+    .waitFor({ state: "visible", timeout: 60_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!pdfVisible) {
+    const validation = await collectEnedisValidation(page, true);
+    logStep(
+      `validation submitted ok=${validation.ok} synthese=${validation.reachedSynthese} invalid=${validation.invalidSteps.join(",") || "aucune"}`,
+    );
+    return { finalUrl: page.url(), validation, demandePdfUrl: null };
+  }
+
+  const href = await pdfLink.getAttribute("href");
+  if (!href) {
+    throw new Error("Lien PDF de la demande absent après Valider");
+  }
+  const demandePdfUrl = absoluteDemandePdfUrl(href, page.url());
+  logStep(`pdf demande → ${demandePdfUrl}`);
+
+  const suivant = page.locator("button").filter({ hasText: /^\s*Suivant\s*$/i }).first();
+  await suivant.waitFor({ state: "visible", timeout: 30_000 });
+  logStep("clic Suivant");
+  await suivant.click();
   await waitReady(page);
 
-  const validation = await collectEnedisValidation(page, true);
-  logStep(
-    `validation submitted ok=${validation.ok} synthese=${validation.reachedSynthese} invalid=${validation.invalidSteps.join(",") || "aucune"}`,
+  const transmettre = page
+    .locator("button")
+    .filter({ hasText: /^\s*Transmettre ma demande\s*$/i })
+    .first();
+  await transmettre.waitFor({ state: "visible", timeout: 60_000 });
+  logStep("clic Transmettre ma demande");
+  await transmettre.click();
+
+  await page.waitForFunction(
+    () => {
+      const text = document.body?.innerText || "";
+      const transmitStillVisible = Array.from(document.querySelectorAll("button")).some((btn) =>
+        /Transmettre ma demande/i.test(btn.textContent || ""),
+      );
+      const synthese =
+        /DisplayDemandeRaccordement/i.test(location.href) ||
+        /Ma demande de raccordement/i.test(text) ||
+        /Voici le récapitulatif/i.test(text);
+      return synthese && !transmitStillVisible;
+    },
+    undefined,
+    { timeout: 90_000 },
   );
-  return { finalUrl: page.url(), validation };
+  await waitReady(page);
+
+  const validation = summarizeEnedisValidation({
+    submitted: true,
+    steps: [],
+    messages: [],
+    validateStillVisible: false,
+    reachedSynthese: true,
+  });
+  logStep(`validation submitted ok=${validation.ok} synthese=${validation.reachedSynthese} invalid=aucune`);
+  return { finalUrl: page.url(), validation, demandePdfUrl };
 }

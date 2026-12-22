@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { summarizeEnedisValidation } from "./documents.js";
+import { absoluteDemandePdfUrl, summarizeEnedisValidation } from "./documents.js";
 
 describe("summarizeEnedisValidation", () => {
   it("est ok avant Valider si aucune étape invalid", () => {
@@ -26,5 +26,35 @@ describe("summarizeEnedisValidation", () => {
     });
     assert.equal(result.ok, false);
     assert.deepEqual(result.invalidSteps, ["Documents"]);
+  });
+
+  it("n'est ok après transmission que si la synthèse est atteinte", () => {
+    const pending = summarizeEnedisValidation({
+      submitted: true,
+      steps: [],
+      messages: [],
+      validateStillVisible: false,
+      reachedSynthese: false,
+    });
+    assert.equal(pending.ok, false);
+    const done = summarizeEnedisValidation({
+      submitted: true,
+      steps: [],
+      messages: [],
+      validateStillVisible: false,
+      reachedSynthese: true,
+    });
+    assert.equal(done.ok, true);
+    assert.equal(done.reachedSynthese, true);
+  });
+
+  it("rend absolu le href du PDF de demande", () => {
+    assert.equal(
+      absoluteDemandePdfUrl(
+        "/DemandeRaccordement/GetDemandePdfFile?demandeId=d11db67b-47a6-499f-8214-347755004fe1",
+        "https://www.raccordement-entreprise-enedis.fr/DemandeRaccordement/Raccordement?id=d11db67b-47a6-499f-8214-347755004fe1",
+      ),
+      "https://www.raccordement-entreprise-enedis.fr/DemandeRaccordement/GetDemandePdfFile?demandeId=d11db67b-47a6-499f-8214-347755004fe1",
+    );
   });
 });
