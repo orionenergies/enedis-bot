@@ -78,6 +78,26 @@ export function absoluteDemandePdfUrl(href: string, baseUrl: string): string {
   return new URL(href, baseUrl).href;
 }
 
+/**
+ * Après Transmettre, Enedis affiche « Demande de raccordement prise en compte »
+ * (`/DemandeRaccordement/DemandePriseEnCompte`). La fiche DisplayDemandeRaccordement
+ * reste un marqueur de secours si Enedis y redirige ensuite.
+ */
+export function isTransmissionComplete(opts: {
+  url: string;
+  text: string;
+  transmitStillVisible: boolean;
+}): boolean {
+  if (opts.transmitStillVisible) return false;
+  return (
+    /DemandePriseEnCompte/i.test(opts.url) ||
+    /DisplayDemandeRaccordement/i.test(opts.url) ||
+    /Demande de raccordement prise en compte/i.test(opts.text) ||
+    /Ma demande de raccordement/i.test(opts.text) ||
+    /Voici le récapitulatif/i.test(opts.text)
+  );
+}
+
 export function summarizeEnedisValidation(opts: {
   submitted: boolean;
   steps: Array<{ name: string; ok: boolean }>;
@@ -233,21 +253,25 @@ export async function fillDocumentsAndValidate(
   logStep("clic Transmettre ma demande");
   await transmettre.click();
 
-  await page.waitForFunction(
-    () => {
-      const text = document.body?.innerText || "";
-      const transmitStillVisible = Array.from(document.querySelectorAll("button")).some((btn) =>
+  const deadline = Date.now() + 90_000;
+  let transmitted = false;
+  while (Date.now() < deadline) {
+    const snapshot = await page.evaluate(() => ({
+      url: location.href,
+      text: document.body?.innerText || "",
+      transmitStillVisible: Array.from(document.querySelectorAll("button")).some((btn) =>
         /Transmettre ma demande/i.test(btn.textContent || ""),
-      );
-      const synthese =
-        /DisplayDemandeRaccordement/i.test(location.href) ||
-        /Ma demande de raccordement/i.test(text) ||
-        /Voici le récapitulatif/i.test(text);
-      return synthese && !transmitStillVisible;
-    },
-    undefined,
-    { timeout: 90_000 },
-  );
+      ),
+    }));
+    if (isTransmissionComplete(snapshot)) {
+      transmitted = true;
+      break;
+    }
+    await page.waitForTimeout(400);
+  }
+  if (!transmitted) {
+    throw new Error("Transmission non confirmée : écran de prise en compte absent");
+  }
   await waitReady(page);
 
   const validation = summarizeEnedisValidation({
