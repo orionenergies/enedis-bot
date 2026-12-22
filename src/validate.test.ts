@@ -151,21 +151,19 @@ describe("validateOrchestratorInput", () => {
     assert.equal(body.plant.invertersNumber, 3);
   });
 
-  it("accepte offerReference et les anciens noms offerNumber / offerName", () => {
+  it("exige plant.offerReference", () => {
     const plant = { ...(sample.plant as Record<string, unknown>) };
     const body = validateOrchestratorInput({ ...sample, plant });
     assert.equal(body.plant.offerReference, "AOS-2024-001");
 
     delete plant.offerReference;
     plant.offerNumber = "AOS-OLD-1";
-    const fromNumber = validateOrchestratorInput({ ...sample, plant });
-    assert.equal(fromNumber.plant.offerReference, "AOS-OLD-1");
+    assert.throws(() => validateOrchestratorInput({ ...sample, plant }), /offerReference/);
 
     const plantName = { ...(sample.plant as Record<string, unknown>) };
     delete plantName.offerReference;
     plantName.offerName = "AOS-OLD-2";
-    const fromName = validateOrchestratorInput({ ...sample, plant: plantName });
-    assert.equal(fromName.plant.offerReference, "AOS-OLD-2");
+    assert.throws(() => validateOrchestratorInput({ ...sample, plant: plantName }), /offerReference/);
   });
 
   it("accepte plant.powerComment optionnel (3 à 1000 car.)", () => {
