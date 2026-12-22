@@ -8,8 +8,9 @@ import type { DemandBody } from "../types.js";
 import { fillCoordonnees } from "./coordonnees.js";
 import { fillConstruction } from "./construction.js";
 import { fillDocumentsAndValidate, type EnedisValidation } from "./documents.js";
-import { duplicateDraftAndOpen } from "./duplicate.js";
+import { draftIdFromHref, duplicateDraftAndOpen } from "./duplicate.js";
 import { goToBreadcrumb, logStep } from "./helpers.js";
+import { readReferenceEnedis } from "./reference.js";
 import { fillLocalisation } from "./localisation.js";
 import { loginIfNeeded } from "./login.js";
 import { fillProduction } from "./production.js";
@@ -28,6 +29,8 @@ export type DemandResult = {
   validation: EnedisValidation;
   /** Lien PDF de la demande, présent après Valider et avant transmission. */
   demandePdfUrl: string | null;
+  /** Colonne « Référence Enedis » du suivi de dossier, vide si absente après 1 s. */
+  referenceEnedis: string;
 };
 
 export async function runDemand(
@@ -70,6 +73,7 @@ export async function runDemand(
       usedStoredSession: Boolean(storedSession),
     });
     await duplicateDraftAndOpen(page);
+    const demandeId = draftIdFromHref(page.url());
     logStep(`brouillon ouvert → ${page.url()}`);
     // Après l'ouverture du brouillon, forcer Coordonnées avant de saisir le SIRET bénéficiaire.
     await goToBreadcrumb(page, "Coordonnées");
@@ -77,7 +81,9 @@ export async function runDemand(
     await fillLocalisation(page, body);
     await fillProduction(page, body, workspace);
     await fillConstruction(page, body, workspace);
-    const { finalUrl, validation, demandePdfUrl } = await fillDocumentsAndValidate(page, body, workspace);
+    const { validation, demandePdfUrl } = await fillDocumentsAndValidate(page, body, workspace);
+    const referenceEnedis = await readReferenceEnedis(page, config.suiviDossierUrl, demandeId);
+    const finalUrl = page.url();
     logStep(`terminé → ${finalUrl}`);
 
     await context.close();
@@ -94,6 +100,7 @@ export async function runDemand(
       },
       validation,
       demandePdfUrl,
+      referenceEnedis,
     };
   } catch (err) {
     logStep(`échec : ${err instanceof Error ? err.message : String(err)} (url=${page?.url() ?? "?"})`);

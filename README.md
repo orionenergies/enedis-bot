@@ -77,11 +77,14 @@ Réponse succès :
     "steps": [{ "name": "Coordonnées", "ok": true }],
     "messages": []
   },
-  "demandePdfUrl": null
+  "demandePdfUrl": null,
+  "referenceEnedis": ""
 }
 ```
 
 `validation` reprend le fil d’Ariane Enedis : une étape `invalid` (icône rouge) est listée dans `invalidSteps`. `submitted` est `false` si `stopBeforeValidate`. Si `stopBeforeValidate` est `false`, après Valider le bot lit le lien PDF de la demande (`demandePdfUrl`), clique **Suivant**, puis **Transmettre ma demande**. `reachedSynthese` est `true` quand Enedis affiche « Demande de raccordement prise en compte ». `demandePdfUrl` est `null` si `stopBeforeValidate` ou si l’écran PDF n’apparaît pas.
+
+Après la validation, le bot revient au suivi de dossier et lit la colonne **Référence Enedis** (`referenceEnedis`, ex. `RAC-PCH-26-007152`). Si cette référence n’est pas disponible dans la seconde qui suit l’ouverture du suivi, le script s’arrête et la réponse HTTP reste **200** avec `referenceEnedis` vide.
 
 Erreur de validation (HTTP 400) ou d'exécution (HTTP 500) :
 
@@ -192,7 +195,7 @@ npm run orchestrator < examples/demand.sample.json
 1. Suivi de dossier Enedis
 2. Bandeau cookies / modale « Fermer », puis connexion : cookie `storageState` si valide, sinon identifiants (`#user-mail` / `#user-password`, session active cochée). Le fichier de session est ensuite écrasé
 3. Recherche `brouillon` (filtre différé : le bot attend que chaque ligne affichée soit un brouillon) → Dupliquer le **dernier** brouillon de la liste, le plus vieux → Confirmer → ouvrir la copie par URL `DemandeRaccordement/Raccordement?id=…`, avec l’identifiant de la ligne brouillon apparue. Pas de seconde recherche. La liste est affichée à 100 lignes par page pour que le plus vieux brouillon reste visible.
-4. Coordonnées → Localisation → Production → Consommation si batterie → Construction → Documents → Valider. Si `stopBeforeValidate` est `false` : récupérer le lien PDF, **Suivant**, **Transmettre ma demande**, puis attendre l’écran de prise en compte.
+4. Coordonnées → Localisation → Production → Consommation si batterie → Construction → Documents → Valider. Si `stopBeforeValidate` est `false` : récupérer le lien PDF, **Suivant**, **Transmettre ma demande**, puis attendre l’écran de prise en compte. Ensuite, retour au suivi de dossier pour lire la Référence Enedis.
 
 Les logs stderr (Cloud Run) préfixent chaque étape sensible et chaque changement d’onglet par un datetime **Europe/Paris**, ex. `[enedis 18/12/2026 12:46:01] onglet → Production`.
 
