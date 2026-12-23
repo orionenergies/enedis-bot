@@ -98,6 +98,39 @@ export function isTransmissionComplete(opts: {
   );
 }
 
+/** Playwright perd le contexte JS quand Enedis change de page après Transmettre. */
+export function isTransientNavigationError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /Execution context was destroyed|most likely because of a navigation|frame was detached/i.test(
+    message,
+  );
+}
+
+async function readTransmissionSnapshot(page: Page): Promise<{
+  url: string;
+  text: string;
+  transmitStillVisible: boolean;
+} | null> {
+  try {
+    return await page.evaluate(() => ({
+      url: location.href,
+      text: document.body?.innerText || "",
+      transmitStillVisible: Array.from(document.querySelectorAll("button")).some((btn) =>
+        /Transmettre ma demande/i.test(btn.textContent || ""),
+      ),
+    }));
+  } catch (err) {
+    if (!isTransientNavigationError(err)) throw err;
+    await page.waitForLoadState("domcontentloaded").catch(() => undefined);
+    const url = page.url();
+    // L'URL de prise en compte suffit : le texte sera relu au tour suivant si besoin.
+    if (isTransmissionComplete({ url, text: "", transmitStillVisible: false })) {
+      return { url, text: "", transmitStillVisible: false };
+    }
+    return null;
+  }
+}
+
 export function summarizeEnedisValidation(opts: {
   submitted: boolean;
   steps: Array<{ name: string; ok: boolean }>;
@@ -256,14 +289,8 @@ export async function fillDocumentsAndValidate(
   const deadline = Date.now() + 90_000;
   let transmitted = false;
   while (Date.now() < deadline) {
-    const snapshot = await page.evaluate(() => ({
-      url: location.href,
-      text: document.body?.innerText || "",
-      transmitStillVisible: Array.from(document.querySelectorAll("button")).some((btn) =>
-        /Transmettre ma demande/i.test(btn.textContent || ""),
-      ),
-    }));
-    if (isTransmissionComplete(snapshot)) {
+    const snapshot = await readTransmissionSnapshot(page);
+    if (snapshot && isTransmissionComplete(snapshot)) {
       transmitted = true;
       break;
     }

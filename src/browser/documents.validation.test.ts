@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   absoluteDemandePdfUrl,
+  isTransientNavigationError,
   isTransmissionComplete,
   summarizeEnedisValidation,
 } from "./documents.js";
@@ -69,6 +70,29 @@ describe("summarizeEnedisValidation", () => {
       }),
       false,
     );
+  });
+
+  it("reconnaît la prise en compte même si seul l'URL est déjà à jour", () => {
+    assert.equal(
+      isTransmissionComplete({
+        url: "https://www.raccordement-entreprise-enedis.fr/DemandeRaccordement/DemandePriseEnCompte",
+        text: "",
+        transmitStillVisible: false,
+      }),
+      true,
+    );
+  });
+
+  it("ignore l'erreur Playwright levée pendant le changement de page", () => {
+    assert.equal(
+      isTransientNavigationError(
+        new Error(
+          "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+        ),
+      ),
+      true,
+    );
+    assert.equal(isTransientNavigationError(new Error("Timeout 30000ms exceeded")), false);
   });
 
   it("rend absolu le href du PDF de demande", () => {
