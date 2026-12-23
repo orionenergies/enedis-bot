@@ -82,7 +82,7 @@ Réponse succès :
 }
 ```
 
-`validation` reprend le fil d’Ariane Enedis : une étape `invalid` (icône rouge) est listée dans `invalidSteps`. `submitted` est `false` si `stopBeforeValidate`. Si `stopBeforeValidate` est `false`, après Valider le bot lit le lien PDF de la demande (`demandePdfUrl`), clique **Suivant**, puis **Transmettre ma demande**. `reachedSynthese` est `true` quand Enedis affiche « Demande de raccordement prise en compte ». `demandePdfUrl` est `null` si `stopBeforeValidate` ou si l’écran PDF n’apparaît pas.
+`validation` reprend le fil d’Ariane Enedis : une étape `invalid` (icône rouge) est listée dans `invalidSteps`. `submitted` est `false` si `stopBeforeValidate`. Si `stopBeforeValidate` est `false`, après Valider le bot lit le lien PDF de la demande (`demandePdfUrl`), clique **Suivant**, puis **Transmettre ma demande**. `reachedSynthese` est `true` quand Enedis affiche « Demande de raccordement prise en compte ». Si Enedis change de page pendant cette confirmation, le bot attend la nouvelle page au lieu d’échouer. `demandePdfUrl` est `null` si `stopBeforeValidate` ou si l’écran PDF n’apparaît pas.
 
 Après la validation, le bot revient au suivi de dossier et lit la colonne **Référence Enedis** (`referenceEnedis`, ex. `RAC-PCH-26-007152`). Si cette référence n’est pas disponible dans la seconde qui suit l’ouverture du suivi, le script s’arrête et la réponse HTTP reste **200** avec `referenceEnedis` vide.
 
