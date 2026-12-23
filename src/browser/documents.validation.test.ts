@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  absoluteDemandePdfUrl,
   isTransientNavigationError,
   isTransmissionComplete,
   summarizeEnedisValidation,
@@ -93,15 +92,5 @@ describe("summarizeEnedisValidation", () => {
       true,
     );
     assert.equal(isTransientNavigationError(new Error("Timeout 30000ms exceeded")), false);
-  });
-
-  it("rend absolu le href du PDF de demande", () => {
-    assert.equal(
-      absoluteDemandePdfUrl(
-        "/DemandeRaccordement/GetDemandePdfFile?demandeId=d11db67b-47a6-499f-8214-347755004fe1",
-        "https://www.raccordement-entreprise-enedis.fr/DemandeRaccordement/Raccordement?id=d11db67b-47a6-499f-8214-347755004fe1",
-      ),
-      "https://www.raccordement-entreprise-enedis.fr/DemandeRaccordement/GetDemandePdfFile?demandeId=d11db67b-47a6-499f-8214-347755004fe1",
-    );
   });
 });
