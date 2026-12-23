@@ -73,11 +73,6 @@ export type EnedisValidation = {
   messages: string[];
 };
 
-/** Transforme le href relatif du PDF de demande en URL absolue. */
-export function absoluteDemandePdfUrl(href: string, baseUrl: string): string {
-  return new URL(href, baseUrl).href;
-}
-
 /**
  * Après Transmettre, Enedis affiche « Demande de raccordement prise en compte »
  * (`/DemandeRaccordement/DemandePriseEnCompte`). La fiche DisplayDemandeRaccordement
@@ -189,7 +184,7 @@ export async function fillDocumentsAndValidate(
   page: Page,
   body: DemandBody,
   workspace: TempWorkspace,
-): Promise<{ finalUrl: string; validation: EnedisValidation; demandePdfUrl: string | null }> {
+): Promise<{ finalUrl: string; validation: EnedisValidation }> {
   const { plant } = body;
 
   await uploadByName(page, "PlanSituation", plant.situationMap, workspace);
@@ -245,7 +240,7 @@ export async function fillDocumentsAndValidate(
     logStep(
       `validation ok=${validation.ok} invalid=${validation.invalidSteps.join(",") || "aucune"}`,
     );
-    return { finalUrl: page.url(), validation, demandePdfUrl: null };
+    return { finalUrl: page.url(), validation };
   }
 
   logStep("clic Valider et accéder à la synthèse");
@@ -262,15 +257,10 @@ export async function fillDocumentsAndValidate(
     logStep(
       `validation submitted ok=${validation.ok} synthese=${validation.reachedSynthese} invalid=${validation.invalidSteps.join(",") || "aucune"}`,
     );
-    return { finalUrl: page.url(), validation, demandePdfUrl: null };
+    return { finalUrl: page.url(), validation };
   }
 
-  const href = await pdfLink.getAttribute("href");
-  if (!href) {
-    throw new Error("Lien PDF de la demande absent après Valider");
-  }
-  const demandePdfUrl = absoluteDemandePdfUrl(href, page.url());
-  logStep(`pdf demande → ${demandePdfUrl}`);
+  logStep("écran de synthèse atteint");
 
   const suivant = page.locator("button").filter({ hasText: /^\s*Suivant\s*$/i }).first();
   await suivant.waitFor({ state: "visible", timeout: 30_000 });
@@ -309,5 +299,5 @@ export async function fillDocumentsAndValidate(
     reachedSynthese: true,
   });
   logStep(`validation submitted ok=${validation.ok} synthese=${validation.reachedSynthese} invalid=aucune`);
-  return { finalUrl: page.url(), validation, demandePdfUrl };
+  return { finalUrl: page.url(), validation };
 }
